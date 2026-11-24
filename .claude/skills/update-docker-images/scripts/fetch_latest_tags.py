@@ -1,150 +1,219 @@
 #!/usr/bin/env python3
 """
-Fetches the latest stable tag for each IMAGE_* variable in collections/.env.
-Usage: python3 fetch_latest_tags.py [path/to/.env]
+Report the latest stable tag of every IMAGE_* variable in collections/.env.
+
+The image behind each variable is discovered from the compose files and the
+Containerfiles of the repository (``image: <repo>:${IMAGE_X}`` and
+``FROM <repo>:${IMAGE_X}``). Tags are read from the registry API
+(``/v2/<repo>/tags/list``), which returns the complete tag list, so stable
+releases are never hidden behind nightly or per-architecture tags.
+
+A candidate tag must:
+  - be purely numeric (``18.7``, ``v3.16.0``): no rc/beta/alpine/arch suffixes;
+  - use the same ``v`` prefix and the same number of components as the current
+    pin, so ``26.8.2`` is chosen over the floating ``26.8``;
+  - keep the current major for the variables in MAJOR_LOCKED.
+
+Usage (from the repository root):
+    python3 .claude/skills/update-docker-images/scripts/fetch_latest_tags.py [path/to/.env]
+
+Exit code: 0 when every image was resolved, 1 when at least one was skipped,
+2 when the .env file cannot be read.
 """
 
-import sys
-import re
 import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
 import urllib.request
+from typing import Dict, List, Optional, Set, Tuple
 
 ENV_FILE = sys.argv[1] if len(sys.argv) > 1 else "collections/.env"
 
-# Map: IMAGE_VAR -> (registry, repo, use_v_prefix)
-IMAGE_MAP = {
-    "IMAGE_POSTGRES":   ("dockerhub", "library/postgres",              False),
-    "IMAGE_JAEGER":     ("dockerhub", "jaegertracing/jaeger",          False),
-    "IMAGE_LOKI":       ("dockerhub", "grafana/loki",                  False),
-    "IMAGE_PROMETHEUS": ("dockerhub", "prom/prometheus",               True),
-    "IMAGE_GRAFANA":    ("dockerhub", "grafana/grafana-enterprise",    False),
-    "IMAGE_OTELCOL":    ("dockerhub", "otel/opentelemetry-collector",  False),
-    "IMAGE_KAFKA":      ("dockerhub", "apache/kafka",                  False),
-    "IMAGE_KEYCLOAK":   ("quay",      "keycloak/keycloak",             False),
-    "IMAGE_WIREMOCK":   ("dockerhub", "wiremock/wiremock",             False),
-    "IMAGE_MAILPIT":    ("dockerhub", "axllent/mailpit",               True),
-}
+# Variables that may only move within their current major version.
+# IMAGE_JRE is tied to the Java version of the application (Java 25).
+MAJOR_LOCKED = {"IMAGE_JRE"}
 
-# Patterns that mark a tag as NOT stable
-SKIP_RE = re.compile(
-    r'(rc\d*|beta|alpha|dev|pre[-.]|nightly|snapshot|edge|latest|main|master|'
-    r'distroless|busybox|nonroot|rootless|arm|amd64|arm64|386|ppc|s390|windows|ubi|'
-    r'alpine|slim|buster|bullseye|jammy|focal|bionic|oracle|bookworm|noble)',
-    re.IGNORECASE
-)
+TIMEOUT_SECONDS = 30
+MAX_PAGES = 200
+SKIP_DIRS = {".git", ".idea", ".venv", ".vscode", "bin", "logs", "node_modules", "target"}
 
-# A stable tag is purely digits and dots (optionally v-prefixed)
-SEMVER_RE = re.compile(r'^v?(\d+)(\.\d+)*$')
+IMAGE_REF_RE = re.compile(r"""(?:image:|FROM)\s+["']?([^\s"'$:]+):\$\{(IMAGE_[A-Z0-9_]+)\}""")
+NUMERIC_TAG_RE = re.compile(r"^v?\d+(\.\d+)*$")
+BEARER_PARAM_RE = re.compile(r'(\w+)="([^"]*)"')
+LINK_NEXT_RE = re.compile(r'<([^>]+)>\s*;\s*rel="next"')
 
-def read_env(path):
-    pins = {}
-    with open(path) as f:
+
+def read_env(path: str) -> Dict[str, str]:
+    pins: Dict[str, str] = {}
+    with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if line.startswith("IMAGE_") and "=" in line:
-                k, v = line.split("=", 1)
-                pins[k.strip()] = v.strip()
+                key, value = line.split("=", 1)
+                pins[key.strip()] = value.strip().strip("\"'")
     return pins
 
-def fetch_tags_dockerhub(repo, pages=6):
-    """Fetch tags ordered by last_updated (newest first). More pages = better coverage."""
-    tags = []
-    url = f"https://registry.hub.docker.com/v2/repositories/{repo}/tags/?page_size=100&ordering=-last_updated"
-    for _ in range(pages):
-        if not url:
-            break
-        try:
-            with urllib.request.urlopen(url, timeout=10) as r:
-                data = json.loads(r.read())
-            tags.extend(t["name"] for t in data.get("results", []))
-            url = data.get("next")
-        except Exception:
-            break
-    return tags
 
-def fetch_tags_quay(repo, pages=3):
-    tags = []
-    page = 1
-    for _ in range(pages):
-        url = f"https://quay.io/api/v1/repository/{repo}/tag/?limit=100&page={page}&onlyActiveTags=true"
-        try:
-            with urllib.request.urlopen(url, timeout=10) as r:
-                data = json.loads(r.read())
-            batch = data.get("tags", [])
-            if not batch:
-                break
-            tags.extend(t["name"] for t in batch)
-            if not data.get("has_additional"):
-                break
-            page += 1
-        except Exception:
-            break
-    return tags
+def discover_images(root: str) -> Dict[str, Set[str]]:
+    """Map each IMAGE_* variable to the image repositories that use it."""
+    images: Dict[str, Set[str]] = {}
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for name in filenames:
+            lower = name.lower()
+            is_compose = "compose" in lower and lower.endswith((".yaml", ".yml"))
+            is_build = lower.startswith(("containerfile", "dockerfile"))
+            if not (is_compose or is_build):
+                continue
+            with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                for repo, var in IMAGE_REF_RE.findall(f.read()):
+                    images.setdefault(var, set()).add(repo)
+    return images
 
-def semver_tuple(tag):
-    """Numeric tuple for semver comparison — purely numeric parts after stripping v prefix."""
-    clean = tag.lstrip("v")
-    parts = clean.split(".")
+
+def registry_and_path(repo: str) -> Tuple[str, str]:
+    """Split an image reference into the registry API host and the repository path."""
+    first, _, rest = repo.partition("/")
+    if rest and ("." in first or first == "localhost"):
+        host, path = first, rest
+    else:
+        host, path = "docker.io", repo
+    if host == "docker.io":
+        host = "registry-1.docker.io"
+        if "/" not in path:
+            path = "library/" + path
+    return host, path
+
+
+def open_url(url: str, token: Optional[str] = None):
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    request = urllib.request.Request(url, headers=headers)
+    return urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS)
+
+
+def fetch_token(challenge: str) -> str:
+    """Get an anonymous pull token from a ``Bearer realm=...`` challenge."""
+    params = dict(BEARER_PARAM_RE.findall(challenge))
+    realm = params.pop("realm", None)
+    if not challenge.lower().startswith("bearer") or not realm:
+        raise RuntimeError("unsupported auth challenge: " + challenge)
+    with open_url(realm + "?" + urllib.parse.urlencode(params)) as response:
+        data = json.loads(response.read())
+    return data.get("token") or data["access_token"]
+
+
+def fetch_tags(repo: str) -> List[str]:
+    """Read every tag of the repository, following the registry pagination."""
+    host, path = registry_and_path(repo)
+    base = "https://" + host
+    url = base + "/v2/" + path + "/tags/list"
+    token: Optional[str] = None
+    tags: List[str] = []
+    for _ in range(MAX_PAGES):
+        try:
+            response = open_url(url, token)
+        except urllib.error.HTTPError as error:
+            challenge = error.headers.get("WWW-Authenticate", "")
+            if error.code != 401 or token is not None or not challenge:
+                raise
+            token = fetch_token(challenge)
+            continue
+        with response:
+            tags.extend(json.loads(response.read()).get("tags") or [])
+            link = response.headers.get("Link", "")
+        match = LINK_NEXT_RE.search(link)
+        if not match:
+            return tags
+        url = urllib.parse.urljoin(base, match.group(1))
+    raise RuntimeError("more than %d pages of tags" % MAX_PAGES)
+
+
+def version(tag: str) -> Tuple[int, ...]:
+    return tuple(int(part) for part in tag.lstrip("v").split("."))
+
+
+def best_tag(tags: List[str], current: str, lock_major: bool) -> Optional[str]:
+    """Highest numeric tag in the same format as the current pin."""
+    has_v = current.startswith("v")
+    size = len(version(current))
+    major = version(current)[0]
+    candidates = [
+        tag
+        for tag in tags
+        if NUMERIC_TAG_RE.match(tag)
+        and tag.startswith("v") == has_v
+        and len(version(tag)) == size
+        and (not lock_major or version(tag)[0] == major)
+    ]
+    return max(candidates, key=version, default=None)
+
+
+def describe(error: Exception) -> str:
+    if isinstance(error, urllib.error.HTTPError):
+        return "HTTP %d" % error.code
+    if isinstance(error, urllib.error.URLError):
+        return str(error.reason)
+    return str(error) or type(error).__name__
+
+
+def resolve(var: str, current: str, repos: Set[str]) -> Tuple[str, str]:
+    """Return (latest tag, status) for one variable."""
+    if not repos:
+        return current, "skipped: not used by any compose file or Containerfile"
+    if len(repos) > 1:
+        return current, "skipped: used with different images"
+    if not NUMERIC_TAG_RE.match(current):
+        return current, "skipped: current pin is not a numeric version"
     try:
-        return tuple(int(p) for p in parts)
-    except ValueError:
-        return (0,)
+        tags = fetch_tags(next(iter(repos)))
+    except (OSError, ValueError, KeyError, RuntimeError) as error:
+        return current, "skipped: " + describe(error)
+    best = best_tag(tags, current, var in MAJOR_LOCKED)
+    if best is None:
+        return current, "skipped: no stable tag in the same format as the current pin"
+    if version(best) > version(current):
+        is_major = version(best)[0] > version(current)[0]
+        return best, "updated (major)" if is_major else "updated"
+    if current not in tags:
+        return current, "skipped: current tag not found in the registry"
+    return current, "unchanged"
 
-def best_stable_tag(tags, use_v_prefix):
-    stable = []
-    for t in tags:
-        if SKIP_RE.search(t):
-            continue
-        if not SEMVER_RE.match(t):
-            continue
-        has_v = t.startswith("v")
-        if use_v_prefix != has_v:
-            continue
-        stable.append(t)
 
-    if not stable:
-        return None
+def main() -> int:
+    try:
+        pins = read_env(ENV_FILE)
+    except OSError as error:
+        print("Cannot read %s: %s" % (ENV_FILE, error), file=sys.stderr)
+        return 2
+    images = discover_images(".")
 
-    stable.sort(key=semver_tuple, reverse=True)
-    return stable[0]
+    rows = []
+    for var, current in pins.items():
+        repos = images.get(var, set())
+        latest, status = resolve(var, current, repos)
+        rows.append((var, ", ".join(sorted(repos)) or "?", current, latest, status))
 
-def main():
-    pins = read_env(ENV_FILE)
-    results = []
-
-    for var, (registry, repo, use_v) in IMAGE_MAP.items():
-        current = pins.get(var, "?")
-
-        if registry == "dockerhub":
-            tags = fetch_tags_dockerhub(repo)
-        else:
-            tags = fetch_tags_quay(repo)
-
-        latest = best_stable_tag(tags, use_v)
-
-        if not latest:
-            status = "skipped"
-        elif semver_tuple(latest) > semver_tuple(current):
-            status = "updated"
-        elif semver_tuple(latest) == semver_tuple(current):
-            status = "unchanged"
-        else:
-            # latest found is older than current pin — keep current
-            latest = current
-            status = "unchanged"
-
-        results.append((var, current, latest or "?", status))
-
-    print(f"{'Variable':<25} {'Current':<20} {'Latest':<20} Status")
-    print("-" * 80)
-    for var, cur, lat, status in results:
-        icon = {"updated": "✓", "unchanged": "—", "skipped": "⚠"}.get(status, "?")
-        print(f"{var:<25} {cur:<20} {lat:<20} {icon} {status}")
+    header = ("Variable", "Image", "Current", "Latest")
+    widths = [max(len(row[i]) for row in rows + [header + ("",)]) for i in range(4)]
+    line = "  ".join("%-" + str(w) + "s" for w in widths) + "  %s"
+    print(line % (header + ("Status",)))
+    print("-" * (sum(widths) + 2 * len(widths) + 16))
+    for var, repo, current, latest, status in rows:
+        icon = "✓" if status.startswith("updated") else "⚠" if status.startswith("skipped") else "—"
+        print(line % (var, repo, current, latest, icon + " " + status))
 
     print("\n--- UPDATES ---")
-    for var, cur, lat, status in results:
-        if status == "updated":
-            print(f"UPDATE:{var}={lat}")
+    for var, _, _, latest, status in rows:
+        if status.startswith("updated"):
+            print("UPDATE:%s=%s" % (var, latest))
+
+    return 1 if any(row[4].startswith("skipped") for row in rows) else 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
