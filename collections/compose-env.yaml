@@ -160,6 +160,10 @@ services:
     environment:
       - TZ=${TZ}
       - JAVA_OPTS_KC_HEAP=-XX:MaxRAMPercentage=70 -XX:MinRAMPercentage=70 -XX:InitialRAMPercentage=50
+      # Every token carries http://localhost:8080 as issuer, also when it is requested through
+      # keycloak:8080 from the container network, which still works for back-channel calls.
+      - KC_HOSTNAME=http://localhost:8080
+      - KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true
     # start-dev: disables TLS, caching and persistent sessions — intentional for local development only.
     # For any other environment use `start` with proper hostname and TLS configuration.
     command:

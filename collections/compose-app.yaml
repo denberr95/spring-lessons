@@ -102,7 +102,7 @@ services:
       - SPRING_KAFKA_PRODUCER_KEY_SERIALIZER=org.apache.kafka.common.serialization.StringSerializer
       - SPRING_KAFKA_PRODUCER_VALUE_SERIALIZER=org.springframework.kafka.support.serializer.JacksonJsonSerializer
       - SPRING_AUTOCONFIGURE_EXCLUDE=org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://keycloak:8080/realms/master
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8080/realms/master
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/master/protocol/openid-connect/certs
       - SPRING_MAIL_HOST=mailpit
       - SPRING_MAIL_PORT=1025
@@ -122,7 +122,7 @@ services:
       - APP_CONFIG_CSV_METADATA_IGNORE_EMPTY_LINES=true
       - APP_CONFIG_CSV_METADATA_STRICT_QUOTE=true
       - APP_CONFIG_CSV_METADATA_APPLY_ALL_QUOTES=true
-      - APP_CONFIG_API_DOCUMENTATION_TOKEN_URL=http://keycloak:8080/realms/master/protocol/openid-connect/token
+      - APP_CONFIG_API_DOCUMENTATION_TOKEN_URL=http://localhost:8080/realms/master/protocol/openid-connect/token
       - APP_CONFIG_API_CLIENT_CONNECTION_REQUEST_TIMEOUT=5
       - APP_CONFIG_API_CLIENT_KEEP_ALIVE=30
       - APP_CONFIG_API_CLIENT_CONNECTION_TIMEOUT=10
