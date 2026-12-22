@@ -1,9 +1,19 @@
 # Setup & Requirements — Spring Lessons
 
+- [Build Requirements](#build-requirements)
 - [Local Environment](#local-environment)
 - [VS Code Tasks Reference](#vs-code-tasks-reference)
 
 ---
+
+## Build Requirements
+
+| Tool | Minimum version |
+| --- | --- |
+| JDK | 25 |
+| Maven | 3.9.0 |
+
+The Maven Enforcer Plugin checks both versions in the `validate` phase, so an older JDK or Maven stops the build with an explicit message instead of compilation errors.
 
 ## Local Environment
 

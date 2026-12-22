@@ -45,7 +45,6 @@ I codici non cambiano quando un punto viene risolto e tolto, quindi nella numera
 | [L6](#l6-stack-trace-nelle-risposte-di-errore) | Stack trace nelle risposte di errore | Dettagli interni esposti | Piccolo |
 | [L8](#l8-modalità-native-inutilizzabile) | Modalità `native` inutilizzabile | Codice morto nell'entrypoint | Piccolo |
 | [L10](#l10-chiavi-di-firma-di-keycloak-nel-repository) | Chiavi di firma di Keycloak nel repository | Chi ha il repository può firmare token validi | Piccolo |
-| [B1](#b1-versioni-minime-di-maven-e-java-non-verificate) | Versioni minime di Maven e Java non verificate | Errori poco chiari con strumenti vecchi | Piccolo |
 | [B2](#b2-repository-superflui-in-settingsxml) | Repository superflui in `settings.xml` | Build più lente, scansioni delle versioni rumorose | Piccolo |
 
 ---
@@ -413,41 +412,6 @@ Lo stesso file contiene anche i secret dei 10 client confidenziali. Sono credenz
 
 ## Build
 
-### B1. Versioni minime di Maven e Java non verificate
-
-**Dove:** [pom.xml](../pom.xml)
-
-**Problema.** `mvn versions:display-plugin-updates` segnala che il progetto non dichiara una versione minima di Maven, mentre i suoi plugin richiedono Maven 3.9.0.
-
-**Soluzione.** Aggiungere il plugin enforcer; il parent ne gestisce già la versione (3.6.3):
-
-```xml
-<plugin>
-    <groupId>org.apache.maven.plugins</groupId>
-    <artifactId>maven-enforcer-plugin</artifactId>
-    <executions>
-        <execution>
-            <id>enforce-versions</id>
-            <goals>
-                <goal>enforce</goal>
-            </goals>
-            <configuration>
-                <rules>
-                    <requireMavenVersion>
-                        <version>[3.9.0,)</version>
-                    </requireMavenVersion>
-                    <requireJavaVersion>
-                        <version>[25,)</version>
-                    </requireJavaVersion>
-                </rules>
-            </configuration>
-        </execution>
-    </executions>
-</plugin>
-```
-
-La regola su Java dà un errore chiaro a chi compila con un JDK più vecchio, invece di errori di compilazione poco leggibili. Dopo l'inserimento lanciare `mvn spotless:apply`, perché Spotless riordina il `pom.xml`.
-
 ### B2. Repository superflui in settings.xml
 
 **Dove:** [settings.xml:9-90](../settings.xml#L9-L90)
@@ -477,6 +441,6 @@ mvn clean test-compile --file pom.xml --settings settings.xml -Dmaven.repo.local
 3. M2, M3 e M1: correzioni piccole che eliminano degli HTTP 500.
 4. M6 e M5.
 5. M4: la modifica più invasiva.
-6. I punti L rimasti, B1 e B2.
+6. I punti L rimasti e B2.
 
 Ogni correzione va accompagnata dal test indicato nella sua verifica.
