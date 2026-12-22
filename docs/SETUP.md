@@ -140,7 +140,9 @@ All application API endpoints (`/books`, `/items`) require the `API-Version` hea
 API-Version: 1
 ```
 
-Requests that omit this header receive `400 Bad Request`. Actuator endpoints (`/actuator/**`) and OpenAPI endpoints (`/v3/api-docs`, `/swagger-ui/**`, `/scalar`) are unversioned and do not require the header.
+Requests that omit this header receive `400 Bad Request`. Actuator endpoints (`/actuator/**`) and the API documentation (Swagger UI, Scalar and the OpenAPI document under `/v3/api-docs`) do not require the header: see [Documentation endpoints](ARCHITECTURE.md#documentation-endpoints).
+
+To call the API from Swagger UI (*Try it out*) or Scalar, select `1` for the `API-Version` header: the OpenAPI document lists it as optional, but the API rejects requests without it. To get a token, use *Authorize* with one of the `client-id-books-*` or `client-id-items-*` clients (see [Browser token requests](ARCHITECTURE.md#browser-token-requests)).
 
 ---
 

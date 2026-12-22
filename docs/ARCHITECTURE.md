@@ -59,14 +59,29 @@ src/main/java/com/personal/springlessons/
 
 **Strategy:** Native Spring Framework 7 header-based versioning via `WebMvcConfigurer.configureApiVersioning()`.
 
-All versioned endpoints require the `API-Version` request header. Requests that omit the header receive `400 Bad Request` (`MissingApiVersionException`).
+All versioned endpoints require the `API-Version` request header. Requests that omit the header receive `400 Bad Request` (`MissingApiVersionException`); requests with a version the application does not support receive `400 Bad Request` (`InvalidApiVersionException`).
 
 ### Configuration
 
 ```java
 // WebMvcConfig.java
-configurer.useRequestHeader("API-Version");
+configurer.useVersionResolver(new ApiDocumentationVersionResolver())
+    .useRequestHeader(Constants.S_API_VERSION);
 ```
+
+The resolvers run in order and the first non-null version wins.
+
+### Documentation endpoints
+
+API versioning applies to every request mapping, the springdoc ones included: without a version, Swagger UI and Scalar could not load the OpenAPI document. `ApiDocumentationVersionResolver` returns version `1` for these paths, relative to the servlet path `/spring-app`, and `null` for every other path:
+
+- `/v3/api-docs/**` and `/v3/api-docs.yaml/**` (OpenAPI document and Swagger UI configuration)
+- `/scalar/**` (Scalar UI)
+- `/swagger-ui.html` (redirect to Swagger UI)
+
+The static Swagger UI files (`/swagger-ui/**`) are served by a resource handler, which API versioning does not cover. The check springdoc does for its own paths is not enough: it ignores Scalar and compares the request path without removing the servlet path.
+
+`ApiDocumentationVersionResolver` is not a Spring bean on purpose: Spring Boot adds every `ApiVersionResolver` bean to the versioning configuration, so a bean would also be registered a second time, in an order that `WebMvcConfig` does not control.
 
 ### Controller declaration
 
@@ -87,17 +102,21 @@ API-Version: 1
 
 ### Version routing flow
 
-```text
-HTTP Request
-     │
-     ▼
-Spring Security Filter Chain  ──► 401 / 403 if unauthenticated/unauthorized
-     │
-     ▼
-DispatcherServlet → HandlerMapping
-     │
-     ├── API-Version header present and valid  ──► route to handler
-     └── API-Version header missing or invalid ──► 400 MissingApiVersionException
+The security filter chain rejects only invalid tokens. A request without a token reaches the version check first, and `@PreAuthorize` rejects it afterwards.
+
+```mermaid
+flowchart TD
+    request(["HTTP request"]) --> filter{"Security filter chain:<br/>bearer token"}
+    filter -- invalid --> unauthorizedToken["401 Unauthorized"]
+    filter -- "valid or absent" --> docs{"Documentation path?"}
+    docs -- yes --> docsHandler["springdoc handler<br/>(version 1, header ignored)"]
+    docs -- no --> header{"API-Version header"}
+    header -- missing --> missingVersion["400 MissingApiVersionException"]
+    header -- unsupported --> invalidVersion["400 InvalidApiVersionException"]
+    header -- supported --> preAuthorize{"@PreAuthorize scope check"}
+    preAuthorize -- "no token" --> unauthorizedAnonymous["401 Unauthorized"]
+    preAuthorize -- "scope missing" --> forbidden["403 Forbidden"]
+    preAuthorize -- granted --> controller["Controller method"]
 ```
 
 ---
@@ -146,6 +165,12 @@ Client ──── Bearer JWT ────► Spring Security Filter Chain
 | `client-id-items-admin` | | | | X | | |
 | `client-id-items-writer` | | | | | X | |
 | `client-id-items-reader` | | | | | | X |
+
+### Browser token requests
+
+Swagger UI and Scalar request the token from the browser, on the application origin `http://localhost:8888`. Keycloak answers a cross-origin token request only if its origin is in the client's *Web Origins*, otherwise it returns `403 Invalid origin`. For this reason the six `client-id-books-*` and `client-id-items-*` clients list `http://localhost:8888` in *Web Origins*, besides `/*` (the Keycloak origin).
+
+To serve the application from another origin, add that origin to the *Web Origins* of the six clients in the Keycloak console, then run the `stop-podman-env` task: it exports the realm to `collections/keycloak/export/` before removing the volumes. Do not change `master-realm.json` by hand while the `keycloak-data` volume exists: Keycloak imports the file only when the realm is not in the volume yet, and `stop-podman-env` overwrites the file with the realm from the volume.
 
 ---
 

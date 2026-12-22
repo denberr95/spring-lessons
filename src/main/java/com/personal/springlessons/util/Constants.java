@@ -72,6 +72,7 @@ public final class Constants {
   public static final String S_ETAG = "ETag";
   public static final String S_X_TOTAL_RECORDS = "X-Total-Records";
   public static final String S_X_FORWARDED_FOR = "X-Forwarded-For";
+  public static final String S_API_VERSION = "API-Version";
   public static final String S_UNKNOWN_IP_ADDRESS = "UNKNOWN_IP_ADDRESS";
   public static final String S_UNKNOWN_CLIENT_ID = "UNKNOWN_CLIENT_ID";
   public static final String S_UNKNOWN_REQUEST_URI = "UNKNOWN_REQUEST_URI";
