@@ -4,6 +4,7 @@
 
 - [Setup & Requirements](docs/SETUP.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Backlog](docs/BACKLOG.md)
 - [Claude](.claude/CLAUDE.md)
 
 ---
