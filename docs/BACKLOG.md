@@ -43,7 +43,6 @@ I codici non cambiano quando un punto viene risolto e tolto, quindi nella numera
 | [L8](#l8-modalità-native-inutilizzabile) | Modalità `native` inutilizzabile | Codice morto nell'entrypoint | Piccolo |
 | [L10](#l10-chiavi-di-firma-di-keycloak-nel-repository) | Chiavi di firma di Keycloak nel repository | Chi ha il repository può firmare token validi | Piccolo |
 | [L12](#l12-requisiti-dellinfrastruttura-locale-non-documentati) | Requisiti dell'infrastruttura locale non documentati | I comandi di CLAUDE.md falliscono senza `podman-compose` | Piccolo |
-| [B2](#b2-repository-superflui-in-settingsxml) | Repository superflui in `settings.xml` | Build più lente, scansioni delle versioni rumorose | Piccolo |
 | [B3](#b3-dipendenza-spring-boot-starter-kafka-test-inutilizzata) | Dipendenza `spring-boot-starter-kafka-test` inutilizzata | Il classpath dei test nasconde errori di runtime | Piccolo |
 | [B4](#b4-due-hook-di-pre-commit-non-funzionano) | Due hook di pre-commit non funzionano | Errori di formattazione non rilevati | Piccolo |
 
@@ -374,26 +373,6 @@ Lo stesso file contiene anche i secret dei 10 client confidenziali. Sono credenz
 
 ## Build
 
-### B2. Repository superflui in settings.xml
-
-**Dove:** [settings.xml:9-90](../settings.xml#L9-L90)
-
-**Problema.** Il profilo `local`, attivo per default, aggiunge tre repository, sia come repository sia come plugin repository:
-
-- `spring-snapshots`, con le snapshot abilitate;
-- `spring-milestones`;
-- `red-hat-enterprise`, aggiunto nel commit `ef25c3b` senza una motivazione.
-
-Con Spring Boot 4.2.1, che è una versione GA, tutte le dipendenze sono su Maven Central. Il repository Red Hat fa proporre alle scansioni delle versioni le ricompilazioni `.redhat-*` e produce avvisi di checksum sui metadata di Jetty, e ogni risoluzione interroga tre repository in più.
-
-**Soluzione.** Togliere i tre repository e plugin repository, ma tenere il file, perché tutti i comandi di CLAUDE.md usano `--settings settings.xml`. Rimettere i repository Spring solo per provare una milestone.
-
-**Verifica.** Fare una build con un repository locale temporaneo e vuoto: se tutto si scarica da Maven Central, i repository non servivano.
-
-```bash
-mvn clean test-compile --file pom.xml --settings settings.xml -Dmaven.repo.local="$(mktemp -d /tmp/m2.XXXXXX)"
-```
-
 ### B3. Dipendenza spring-boot-starter-kafka-test inutilizzata
 
 **Dove:** [pom.xml:196](../pom.xml#L196)
@@ -449,6 +428,6 @@ Le due modifiche alla configurazione sono state provate il 22/12/2026 con una co
 4. M2, M3 e M1: correzioni piccole che eliminano degli HTTP 500.
 5. M6 e M5.
 6. M4: la modifica più invasiva.
-7. I punti L rimasti, B2 e B3.
+7. I punti L rimasti e B3.
 
 Ogni correzione va accompagnata dal test indicato nella sua verifica.
