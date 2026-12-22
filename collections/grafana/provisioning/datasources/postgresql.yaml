@@ -10,7 +10,7 @@ datasources:
    isDefault: false
    access: proxy
    secureJsonData:
-    password: ''
+    password: '${GRAFANA_READER_PASSWORD}'
    jsonData:
     database: spring
     sslmode: 'disable'

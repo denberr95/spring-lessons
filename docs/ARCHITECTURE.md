@@ -165,6 +165,17 @@ Client ──── Bearer JWT ────► Spring Security Filter Chain
 
 Managed via `spring.flyway.*`. Scripts live in `src/main/resources/db/`.
 
+`V2` creates `grafanareader`, the read-only role used by the Grafana PostgreSQL datasource, and `V9` sets its password from the Flyway placeholder `grafana_reader_password`. Every profile reads the placeholder from the `GRAFANA_READER_PASSWORD` environment variable, defined in `collections/.env` for local development and passed to the Grafana container as well. The value must not contain single quotes, because Flyway writes it inside a SQL string literal.
+
+PostgreSQL requires a password for every TCP connection: the local container no longer runs in `trust` mode.
+
+The migrations have two requirements on the database:
+
+- it must be named `spring`, because `V2` grants `CONNECT` on it by name. The local JDBC URL, `collections/postgresql/sql/setup.sql` and the Grafana datasource use the same name;
+- the application user needs the `CREATEROLE` privilege, because `V2` creates the role and `V9` changes its password. In the local container the application user is the superuser created by the PostgreSQL image.
+
+`V2` stays as it is: changing an applied migration changes its checksum, and Flyway would refuse every database where it already ran.
+
 ---
 
 ## Audit Trail
