@@ -34,7 +34,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Application
 
-- **Maven Clean:** `mvn clean --file pom.xml --settings.xml`
+- **Maven Clean:** `mvn clean --file pom.xml --settings settings.xml`
 - **Run (macOS/Linux):** `mvn spring-boot:run --file pom.xml --settings settings.xml -Dspring-boot.run.profiles=default,linux`
 - **Run (Windows):** `mvn spring-boot:run --file pom.xml --settings settings.xml -Dspring-boot.run.profiles=default,windows`
 - **Build JAR (skip tests):** `mvn package --file pom.xml --settings settings.xml -DskipTests=true`
@@ -68,7 +68,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Specific Container Service
 
-- **Export Keycloack Local Configuration:** `podman compose --project spring-lessons --env-file ./collections/.env --file ./collections compose-keycloak-export.yaml up --abort-on-container-exit --remove-orphans`
+- **Export Keycloack Local Configuration:** `podman compose --project spring-lessons --env-file ./collections/.env --file ./collections/compose-keycloak-export.yaml up --abort-on-container-exit --remove-orphans`
 
 ---
 

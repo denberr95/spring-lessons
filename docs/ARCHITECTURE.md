@@ -202,26 +202,27 @@ Full three-pillar observability (metrics, traces, logs) via OpenTelemetry.
 
 ### Architecture
 
-```text
-Spring App
-│
-├── Micrometer Observations (@Observed, Spans)
-│         │
-│         ▼
-│   OpenTelemetry SDK
-│         │
-│         ▼
-│   OTLP Collector
-│         │
-│         ├── Traces  ──► Jaeger
-│         ├── Metrics ──► Prometheus
-│         │                    └──► Grafana
-│         └── Logs    ──► Loki
-│                          └──► Grafana
-│
-└── /actuator/prometheus
-          └──► Prometheus scrape
+```mermaid
+flowchart LR
+    app["Spring App<br/>Micrometer Observations<br/>(@Observed, spans)"]
+    sdk["OpenTelemetry SDK"]
+    otelcol["OTLP Collector"]
+    jaeger["Jaeger"]
+    prometheus["Prometheus"]
+    loki["Loki"]
+    grafana["Grafana"]
+
+    app --> sdk
+    sdk -->|"OTLP/HTTP :4318"| otelcol
+    otelcol -->|"traces"| jaeger
+    otelcol -->|"metrics<br/>(scraped from :8889)"| prometheus
+    otelcol -->|"logs"| loki
+    jaeger --> grafana
+    prometheus --> grafana
+    loki --> grafana
 ```
+
+The application pushes traces, metrics and logs to the collector over OTLP. Prometheus scrapes the collector's Prometheus exporter (`otelcol:8889`) and Mailpit; it does not scrape the application. The `/actuator/prometheus` endpoint is still exposed on the management port for manual inspection.
 
 ---
 
