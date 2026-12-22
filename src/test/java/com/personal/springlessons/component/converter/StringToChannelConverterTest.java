@@ -13,8 +13,8 @@ class StringToChannelConverterTest {
 
   @Test
   void givenValidChannelString_whenConvert_thenReturnChannel() {
-    Channel result = this.converter.convert("Postman");
-    assertEquals(Channel.POSTMAN, result);
+    Channel result = this.converter.convert("Insomnia");
+    assertEquals(Channel.INSOMNIA, result);
   }
 
   @Test

@@ -90,7 +90,7 @@ class BooksServiceUnitTest {
     when(booksRepository.saveAndFlush(entity)).thenThrow(OptimisticLockException.class);
 
     assertThrows(ConcurrentUpdateException.class,
-        () -> booksService.update(idValue, bookDTO, Channel.POSTMAN, "\"0\""));
+        () -> booksService.update(idValue, bookDTO, Channel.INSOMNIA, "\"0\""));
   }
 
   @Test
@@ -121,7 +121,7 @@ class BooksServiceUnitTest {
         .thenReturn(Optional.empty());
 
     assertThrows(PreconditionFailedException.class,
-        () -> booksService.update(idValue, bookDTO, Channel.POSTMAN, "\"999\""));
+        () -> booksService.update(idValue, bookDTO, Channel.INSOMNIA, "\"999\""));
   }
 
   @Test
@@ -140,7 +140,7 @@ class BooksServiceUnitTest {
         new MockMultipartFile("file", "test.csv", "text/csv", "invalid,csv,content\n".getBytes());
 
     assertThrows(SpringLessonsApplicationException.class,
-        () -> booksService.upload(Channel.POSTMAN, file));
+        () -> booksService.upload(Channel.INSOMNIA, file));
   }
 
   @Test

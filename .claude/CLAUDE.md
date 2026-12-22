@@ -98,4 +98,4 @@ Use matching skill files under `.claude/skills/`. Each skill encodes a repeatabl
   - **`bin/`**: Stores compiled binaries (JAR or native image). Never commit its contents.
   - **`logs/`**: Stores application logs generated during local testing. Never commit its contents.
   - **`docs/`**: Contains project documentation. Must be updated whenever a new feature is developed.
-  - **`collections/`**: Contains Podman Compose files, `.env` files, and Postman collections. Required for local infrastructure and API testing.
+  - **`collections/`**: Contains Podman Compose files, `.env` files, and the configuration of the local services. Required for local infrastructure.

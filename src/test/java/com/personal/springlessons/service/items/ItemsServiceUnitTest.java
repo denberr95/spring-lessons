@@ -82,7 +82,7 @@ class ItemsServiceUnitTest {
         .thenThrow(new RuntimeException("kafka error"));
 
     assertThrows(SpringLessonsApplicationException.class,
-        () -> this.itemsService.upload(order, Channel.POSTMAN));
+        () -> this.itemsService.upload(order, Channel.INSOMNIA));
   }
 
   @Test
@@ -90,7 +90,7 @@ class ItemsServiceUnitTest {
     OrderItemsDTO order = this.buildOrder("DUP-001", "DUP-002", "DUP-001");
 
     DuplicatedItemsException exception = assertThrows(DuplicatedItemsException.class,
-        () -> this.itemsService.upload(order, Channel.POSTMAN));
+        () -> this.itemsService.upload(order, Channel.INSOMNIA));
 
     assertEquals(List.of("DUP-001"), exception.getDuplicatedBarcodes());
     assertEquals(List.of(), exception.getExistingBarcodes());
@@ -107,7 +107,7 @@ class ItemsServiceUnitTest {
     OrderItemsDTO order = this.buildOrder("EXT-001", "NEW-001");
 
     DuplicatedItemsException exception = assertThrows(DuplicatedItemsException.class,
-        () -> this.itemsService.upload(order, Channel.POSTMAN));
+        () -> this.itemsService.upload(order, Channel.INSOMNIA));
 
     assertEquals(List.of(), exception.getDuplicatedBarcodes());
     assertEquals(List.of("EXT-001"), exception.getExistingBarcodes());
