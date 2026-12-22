@@ -21,7 +21,7 @@ COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
 # Use non-root user
-USER appuser
+USER 1000:1000
 
 # Set application start entrypoint
 ENTRYPOINT ["entrypoint.sh"]

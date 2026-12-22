@@ -103,7 +103,7 @@ validate_remote_services() {
         log_warn "REMOTE_SERVICES is empty."
         return 1
     fi
-    if ! echo "$services" | grep -Eq '^[^:]+:[0-9]+(,[^:]+:[0-9]+)*$'; then
+    if ! grep -Eq '^[^:]+:[0-9]+(,[^:]+:[0-9]+)*$' <<< "$services"; then
         log_warn "REMOTE_SERVICES format is invalid. Must be: host:port,host:port..."
         return 1
     fi
@@ -178,7 +178,7 @@ import_ssl_certificates() {
     # Import external certificates
     IFS=',' read -ra services <<< "$REMOTE_SERVICES"
     for service in "${services[@]}"; do
-    
+
         # Parameter expansion al posto di subshell con cut
         host="${service%%:*}"
         port="${service##*:}"
