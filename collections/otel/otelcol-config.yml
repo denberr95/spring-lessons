@@ -6,13 +6,6 @@ receivers:
         endpoint: otelcol:4318
       grpc:
         endpoint: otelcol:4317
-  jaeger:
-    protocols:
-      grpc:
-        endpoint: otelcol:4317
-      thrift_binary:
-      thrift_compact:
-      thrift_http:
 
 processors:
   memory_limiter:
