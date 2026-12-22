@@ -1,6 +1,6 @@
 # Backlog
 
-Problemi aperti emersi dall'analisi del repository del 20/12/2026, ciascuno con la correzione proposta e il modo per verificarla. I numeri di riga si riferiscono al codice al momento dell'analisi. Quando un punto è risolto, va tolto da questo file e va aggiornata la documentazione collegata.
+Problemi aperti emersi dall'analisi del repository del 20/12/2026 e dalle correzioni successive, ciascuno con la correzione proposta e il modo per verificarla. I numeri di riga si riferiscono al codice al momento dell'analisi. Quando un punto è risolto, va tolto da questo file e va aggiornata la documentazione collegata.
 
 Ogni punto ha un codice formato da una lettera, che indica la sezione, e da un numero progressivo dentro la sezione. Le lettere sono le iniziali inglesi delle sezioni:
 
@@ -28,9 +28,7 @@ I codici non cambiano quando un punto viene risolto e tolto, quindi nella numera
 
 | ID | Problema | Impatto | Lavoro |
 | --- | --- | --- | --- |
-| [D1](#d1-eseguire-i-test) | Eseguire i test sulle nuove versioni | Aggiornamento delle dipendenze non verificato | Piccolo |
 | [D2](#d2-controllare-le-pagine-scalar-e-swagger-ui) | Controllare le pagine Scalar e Swagger UI | La UI di Scalar passa da 0.8.0 a 0.12.3 | Piccolo |
-| [D3](#d3-commit-dellaggiornamento) | Commit dell'aggiornamento | `pom.xml` modificato ma non committato | Piccolo |
 | [H2](#h2-endpoint-soap-senza-autenticazione) | Endpoint SOAP senza autenticazione | Chiunque può leggere lo storico di audit | Piccolo |
 | [H3](#h3-bearer-token-scritti-nei-log) | Bearer token scritti nei log | Credenziali nei file di log e in Loki | Piccolo |
 | [M1](#m1-laudit-si-fida-dellheader-x-forwarded-for) | L'audit si fida dell'header `X-Forwarded-For` | IP falsificabili; un header lungo blocca tutte le scritture sui libri | Piccolo |
@@ -44,33 +42,22 @@ I codici non cambiano quando un punto viene risolto e tolto, quindi nella numera
 | [L6](#l6-stack-trace-nelle-risposte-di-errore) | Stack trace nelle risposte di errore | Dettagli interni esposti | Piccolo |
 | [L8](#l8-modalità-native-inutilizzabile) | Modalità `native` inutilizzabile | Codice morto nell'entrypoint | Piccolo |
 | [L10](#l10-chiavi-di-firma-di-keycloak-nel-repository) | Chiavi di firma di Keycloak nel repository | Chi ha il repository può firmare token validi | Piccolo |
+| [L12](#l12-requisiti-dellinfrastruttura-locale-non-documentati) | Requisiti dell'infrastruttura locale non documentati | I comandi di CLAUDE.md falliscono senza `podman-compose` | Piccolo |
 | [B2](#b2-repository-superflui-in-settingsxml) | Repository superflui in `settings.xml` | Build più lente, scansioni delle versioni rumorose | Piccolo |
+| [B3](#b3-dipendenza-spring-boot-starter-kafka-test-inutilizzata) | Dipendenza `spring-boot-starter-kafka-test` inutilizzata | Il classpath dei test nasconde errori di runtime | Piccolo |
+| [B4](#b4-due-hook-di-pre-commit-non-funzionano) | Due hook di pre-commit non funzionano | Errori di formattazione non rilevati | Piccolo |
 
 ---
 
 ## Aggiornamento a Spring Boot 4.2.1
 
-Il [pom.xml](../pom.xml) è già aggiornato:
+L'aggiornamento è nel commit `f77ee87`:
 
 - `spring-boot-starter-parent` da 4.2.0 a 4.2.1 (patch release di Spring Framework, Security, Data, Kafka, WS, Hibernate, Jetty, Micrometer, driver PostgreSQL, Logback e Jackson);
 - `org.springdoc.version` da 3.2.1 a 3.3.0;
 - `jaxb2-maven-plugin.version` da 4.3.0 a 4.3.1.
 
-`mvn clean test-compile` e `mvn spotless:check` passano, e le classi JAXB rigenerate con il nuovo plugin sono identiche alle precedenti, a parte la data di generazione.
-
-### D1. Eseguire i test
-
-**Problema.** I test non sono stati eseguiti sulle nuove versioni, perché richiedono l'infrastruttura locale.
-
-**Soluzione.** Avviare l'infrastruttura, caricare le variabili d'ambiente e lanciare la build con i test:
-
-```bash
-podman compose --project spring-lessons --env-file ./collections/.env --file ./collections/compose-env.yaml up --force-recreate --remove-orphans --detach
-set -a && . collections/.env && set +a
-mvn verify --file pom.xml --settings settings.xml
-```
-
-Per ogni test che fallisce, verificare se fallisce anche con Spring Boot 4.2.0, per distinguere le regressioni dai fallimenti che c'erano già.
+Le classi JAXB rigenerate con il nuovo plugin sono identiche alle precedenti, a parte la data di generazione. Il 22/12/2026 `mvn verify` con l'infrastruttura locale ha eseguito tutti i 198 test sulle nuove versioni, senza fallimenti. Resta da controllare solo la UI.
 
 ### D2. Controllare le pagine Scalar e Swagger UI
 
@@ -85,10 +72,6 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8888/spring-app/v3/api
 ```
 
 Poi aprire le due pagine nel browser e provare una chiamata autorizzata con il flusso client credentials.
-
-### D3. Commit dell'aggiornamento
-
-**Soluzione.** Quando D1 e D2 sono superati, fare il commit del `pom.xml` con la skill `/commit-conventional`, usando il tipo `build(setup)` come nel precedente aggiornamento di Spring Boot (commit `5545ba7`).
 
 ---
 
@@ -374,6 +357,19 @@ Lo stesso file contiene anche i secret dei 10 client confidenziali. Sono credenz
 
 **Verifica.** Dopo l'import, `http://localhost:8080/realms/master/protocol/openid-connect/certs` espone chiavi diverse da quelle di prima (il `kid` cambia), e i test passano.
 
+### L12. Requisiti dell'infrastruttura locale non documentati
+
+**Dove:** [SETUP.md](SETUP.md), [CLAUDE.md:62](../.claude/CLAUDE.md#L62)
+
+**Problema.** I requisiti di SETUP.md elencano solo JDK e Maven: mancano Podman, `podman-compose`, `pre-commit` e Node, che serve all'hook di markdownlint (vedi [B4](#b4-due-hook-di-pre-commit-non-funzionano)). I comandi dell'infrastruttura in CLAUDE.md usano `podman compose`, che delega al primo provider che trova: senza `podman-compose` usa `docker-compose`, se installato, e i comandi falliscono con `unknown flag: --project`, perché solo `podman-compose` accetta `--project` come abbreviazione di `--project-name`.
+
+**Soluzione.**
+
+- Aggiungere a SETUP.md Podman, `podman-compose`, `pre-commit` e Node, con il modo consigliato per installarli; per i pacchetti Python, `pipx` o un venv invece di `pip` globale.
+- Documentare come forzare il provider: `export PODMAN_COMPOSE_PROVIDER="$(command -v podman-compose)"` prima dei comandi `podman compose`. In alternativa, chiamare direttamente `podman-compose` con le stesse opzioni.
+
+**Verifica.** Con `PODMAN_COMPOSE_PROVIDER` impostato, `podman compose version` mostra `podman-compose` come provider esterno, e il comando di avvio di CLAUDE.md porta su l'infrastruttura.
+
 ---
 
 ## Build
@@ -398,15 +394,61 @@ Con Spring Boot 4.2.1, che è una versione GA, tutte le dipendenze sono su Maven
 mvn clean test-compile --file pom.xml --settings settings.xml -Dmaven.repo.local="$(mktemp -d /tmp/m2.XXXXXX)"
 ```
 
+### B3. Dipendenza spring-boot-starter-kafka-test inutilizzata
+
+**Dove:** [pom.xml:196](../pom.xml#L196)
+
+**Problema.** Nessun test usa `spring-kafka-test`: non ci sono né `@EmbeddedKafka` né `KafkaTestUtils`, e i test usano il broker reale su `localhost:29092`. La dipendenza porta però nel classpath dei test il broker embedded e, insieme a lui, Jackson 2 (`com.fasterxml.jackson.databind`), che a runtime non c'è. Per questo i test non si erano accorti che i vecchi `JsonSerializer` e `JsonDeserializer` di Kafka, basati su Jackson 2, non funzionavano fuori dai test (corretto nel commit `6c114bc`).
+
+**Soluzione.** Togliere `spring-boot-starter-kafka-test` dal pom. Rimetterla insieme al primo test che userà un broker embedded.
+
+**Verifica.** `mvn dependency:tree -Dincludes=com.fasterxml.jackson.core:jackson-databind` non trova più Jackson 2, e `mvn verify` con l'infrastruttura attiva passa.
+
+### B4. Due hook di pre-commit non funzionano
+
+**Dove:** [.pre-commit-config.yaml:38](../.pre-commit-config.yaml#L38), [.pre-commit-config.yaml:62](../.pre-commit-config.yaml#L62)
+
+**Problema.**
+
+- `markdownlint`: pre-commit scarica Node con `nodeenv`, che va in errore leggendo la versione (`ValueError: invalid literal for int() with base 10: '0-alpha'`), quindi l'hook non parte. Così sono passati inosservati 17 errori in tre file: [commit-conventional/SKILL.md](../.claude/skills/commit-conventional/SKILL.md) (MD029, MD047), [update-docker-images/SKILL.md](../.claude/skills/update-docker-images/SKILL.md) (MD031, MD032, MD040) e [update-precommit-hooks/SKILL.md](../.claude/skills/update-precommit-hooks/SKILL.md) (MD060).
+- `compose-validator`: ha `language: system` e chiama `podman-compose`, che quindi va installato a parte; se manca, l'hook fallisce con `Executable podman-compose not found`.
+
+**Soluzione.**
+
+- In testa a `.pre-commit-config.yaml`, far usare il Node già installato invece di scaricarlo:
+
+  ```yaml
+  default_language_version:
+    node: system
+  ```
+
+- Far installare `podman-compose` a pre-commit, nel suo ambiente:
+
+  ```yaml
+  - id: compose-validator
+    name: Validate Compose Local Application
+    language: python
+    additional_dependencies: [podman-compose==1.6.0]
+    entry: podman-compose --file ./collections/compose-env.yaml --file ./collections/compose-app.yaml config
+    pass_filenames: false
+  ```
+
+- Correggere i 17 errori nei tre `SKILL.md`.
+
+Le due modifiche alla configurazione sono state provate il 22/12/2026 con una copia temporanea del file: markdownlint parte e segnala gli errori elencati sopra, e `compose-validator` passa.
+
+**Verifica.** `pre-commit run --all-files` passa.
+
 ---
 
 ## Ordine consigliato
 
-1. D1, D2 e D3: verificare l'aggiornamento delle dipendenze e fare il commit.
-2. H2 e H3: pochi minuti ciascuno.
-3. M2, M3 e M1: correzioni piccole che eliminano degli HTTP 500.
-4. M6 e M5.
-5. M4: la modifica più invasiva.
-6. I punti L rimasti e B2.
+1. B4: rimette in funzione i controlli di pre-commit, che servono per tutte le correzioni successive.
+2. D2: controllare la UI dopo l'aggiornamento delle dipendenze.
+3. H2 e H3: pochi minuti ciascuno.
+4. M2, M3 e M1: correzioni piccole che eliminano degli HTTP 500.
+5. M6 e M5.
+6. M4: la modifica più invasiva.
+7. I punti L rimasti, B2 e B3.
 
 Ogni correzione va accompagnata dal test indicato nella sua verifica.
