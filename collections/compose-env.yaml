@@ -216,8 +216,8 @@ services:
       - MP_SMTP_AUTH_ALLOW_INSECURE=false
       - MP_SMTP_AUTH_FILE=/config/auth_file
       - MP_SMTP_REQUIRE_STARTTLS=true
-      - MP_SMTP_TLS_KEY=sans:localhost
-      - MP_SMTP_TLS_CERT=sans:localhost
+      - MP_SMTP_TLS_KEY=sans:localhost,mailpit
+      - MP_SMTP_TLS_CERT=sans:localhost,mailpit
       - MP_POP3_AUTH_FILE=/config/auth_file
       - MP_ENABLE_PROMETHEUS=0.0.0.0:9091
     volumes:

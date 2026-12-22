@@ -208,6 +208,7 @@
                 "--file",
                 "./collections/compose-app.yaml",
                 "up",
+                "--build",
                 "--force-recreate",
                 "--remove-orphans",
                 "--detach"

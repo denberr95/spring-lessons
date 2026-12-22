@@ -116,7 +116,7 @@ Tasks are defined in `.vscode/tasks.json`.
 | --- | --- |
 | `podman-compose-env-up` | Start environment services |
 | `podman-compose-env-stop` | Stop environment services |
-| `podman-compose-app-up` | Start environment + app container |
+| `podman-compose-app-up` | Package the JAR, rebuild the app image and start environment + app container |
 | `podman-compose-app-stop` | Stop environment + app container |
 
 ### Utility tasks
