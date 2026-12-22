@@ -320,7 +320,7 @@
                     <excludes>
                         <exclude>com/personal/springlessons/SpringLessonsApplication.class</exclude>
                         <exclude>com/personal/springlessons/component/mapper/**</exclude>
-                        <exclude>com/personal/springlessons/component/config/**</exclude>
+                        <exclude>com/personal/springlessons/config/**</exclude>
                         <exclude>com/personal/springlessons/model/**</exclude>
                     </excludes>
                 </configuration>
@@ -337,6 +337,31 @@
                             <goal>report</goal>
                         </goals>
                         <phase>prepare-package</phase>
+                    </execution>
+                    <execution>
+                        <id>default-check</id>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.95</minimum>
+                                        </limit>
+                                        <limit>
+                                            <counter>BRANCH</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.80</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

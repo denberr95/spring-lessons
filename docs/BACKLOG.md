@@ -40,7 +40,6 @@ I codici non cambiano quando un punto viene risolto e tolto, quindi nella numera
 | [M5](#m5-lupload-csv-non-controlla-i-duplicati) | L'upload CSV non controlla i duplicati | HTTP 500 invece di un errore per riga | Medio |
 | [M6](#m6-barcode-usato-nel-nome-di-un-file) | Barcode usato nel nome di un file | File scritti fuori dalla cartella dei CSV | Piccolo |
 | [L1](#l1-lavvio-dipende-da-wiremock-e-mailpit) | L'avvio dipende da Wiremock e Mailpit | L'app non parte; email in log e span | Piccolo |
-| [L2](#l2-jacoco-senza-soglie-di-copertura) | JaCoCo senza soglie di copertura | CLAUDE.md promette un controllo che non esiste | Piccolo |
 | [L4](#l4-utente-grafana-nella-migrazione-v2) | Utente Grafana nella migrazione V2 | Password vuota, PostgreSQL in modalità `trust` | Medio |
 | [L6](#l6-stack-trace-nelle-risposte-di-errore) | Stack trace nelle risposte di errore | Dettagli interni esposti | Piccolo |
 | [L8](#l8-modalità-native-inutilizzabile) | Modalità `native` inutilizzabile | Codice morto nell'entrypoint | Piccolo |
@@ -322,39 +321,6 @@ Lato consumer, aggiungere i retry e una dead-letter topic:
 - Loggare un identificativo non personale invece dell'account intero, e togliere l'email dallo span.
 
 **Verifica.** Con Wiremock fermo, l'applicazione parte e logga un warning.
-
-### L2. JaCoCo senza soglie di copertura
-
-**Dove:** [pom.xml:295](../pom.xml#L295), [pom.xml:301](../pom.xml#L301), [CLAUDE.md:94](../.claude/CLAUDE.md#L94)
-
-**Problema.** Il plugin ha solo i goal `prepare-agent` e `report`, mentre CLAUDE.md dice che la build fallisce se le soglie di copertura non sono rispettate. L'esclusione `component/config/**` punta a un package che non esiste; quello reale è `config/`.
-
-**Soluzione.** Misurare la copertura attuale con `mvn verify` (report in `target/site/jacoco/index.html`), poi aggiungere un'execution `check` con una soglia poco sotto il valore misurato:
-
-```xml
-<execution>
-    <id>default-check</id>
-    <goals>
-        <goal>check</goal>
-    </goals>
-    <configuration>
-        <rules>
-            <rule>
-                <element>BUNDLE</element>
-                <limits>
-                    <limit>
-                        <counter>LINE</counter>
-                        <value>COVEREDRATIO</value>
-                        <minimum>0.80</minimum>
-                    </limit>
-                </limits>
-            </rule>
-        </rules>
-    </configuration>
-</execution>
-```
-
-Correggere l'esclusione in `com/personal/springlessons/config/**`, oppure toglierla se le classi di configurazione vanno coperte. Se non si vuole una soglia, correggere invece CLAUDE.md.
 
 ### L4. Utente Grafana nella migrazione V2
 

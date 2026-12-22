@@ -91,7 +91,7 @@ Use matching skill files under `.claude/skills/`. Each skill encodes a repeatabl
   - **MacOS/Linux:** `-Dspring-boot.run.profiles=default,linux`
   - **Windows:** `-Dspring-boot.run.profiles=default,windows`
   - **Container/CI:** `-Dspring-boot.run.profiles=runtime` (all config injected via env vars)
-- **Test coverage:** JaCoCo measures test coverage at build time. See [Generate test coverage report](#testing). The build fails if coverage thresholds are not met — do not disable or bypass them. Report available at `target/site/jacoco/index.html`.
+- **Test coverage:** JaCoCo measures test coverage at build time. See [Generate test coverage report](#testing). The build fails in the `verify` phase if coverage drops below 95% of lines or 80% of branches (`default-check` execution of `jacoco-maven-plugin` in `pom.xml`) — do not disable, lower or bypass these thresholds. Report available at `target/site/jacoco/index.html`.
 - **Local infrastructure:** Podman Compose manages all required services (PostgreSQL, Kafka, Keycloak, observability stack). Infrastructure must be running before executing integration tests. See [Local Infrastructure commands](#local-infrastructure).
 - **Project layout — special folders:** The following directories have a specific role and must be used consistently:
   - **`bin/`**: Stores compiled binaries (JAR or native image). Never commit its contents.

@@ -15,6 +15,10 @@
 
 The Maven Enforcer Plugin checks both versions in the `validate` phase, so an older JDK or Maven stops the build with an explicit message instead of compilation errors.
 
+### Test coverage
+
+`mvn verify` fails if JaCoCo measures less than 95% of lines or 80% of branches covered. The integration tests need the local infrastructure running, so start it before building. The report is written to `target/site/jacoco/index.html`.
+
 ## Local Environment
 
 ### Application endpoints
