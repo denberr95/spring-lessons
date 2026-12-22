@@ -49,7 +49,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Precommit
 
-- **Install hooks:** `pre-commit install`
+- **Install hooks:** `pre-commit install` (installs both the `pre-commit` and the `commit-msg` hooks)
 - **Autoupdate:** `pre-commit autoupdate`
 - **Run All Hooks:** `pre-commit run --all-files`
 

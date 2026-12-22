@@ -33,7 +33,7 @@ pre-commit autoupdate 2>&1
 For every updated repo, determine whether its hook runs in a Python environment:
 
 | Runtime | How to identify | Compatibility check needed? |
-|---|---|---|
+| --- | --- | --- |
 | Python | repo on PyPI (yamllint, sqlfluff, …) | **Yes** |
 | Node.js | `language: node` or npm-based CLI (markdownlint-cli) | No |
 | System / Podman | `language: system`, entry uses `podman run` | No |
@@ -62,6 +62,12 @@ The first version listed is the highest compatible with the system Python. Set `
 ### 5. Apply corrections
 
 Edit `.pre-commit-config.yaml` to pin incompatible hooks to their highest compatible rev. Keep all non-Python hook updates as-is.
+
+For System / Podman hooks the `rev` does not choose the version that runs: the image tag in `entry` does. Set that tag to the same version as the new `rev` (e.g. `ghcr.io/hadolint/hadolint:v2.17.0`) and check that it exists:
+
+```bash
+podman manifest inspect <image>:<tag> > /dev/null && echo found
+```
 
 ### 6. Smoke-test
 

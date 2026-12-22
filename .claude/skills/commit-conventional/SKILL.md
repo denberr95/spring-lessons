@@ -44,9 +44,9 @@ The message MUST follow this exact format:
 5. If there are untracked files to include, stage them explicitly with `git add <file>` before committing. Never use `git add -A` or `git add .`.
 6. Create the commit:
 
-```bash
+   ```bash
    git commit -m "<type>(<scope>): <description>"
-```
+   ```
 
 7. If the pre-commit hook fails:
    - Read the error output to identify which hook failed.

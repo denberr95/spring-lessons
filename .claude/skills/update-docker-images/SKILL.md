@@ -12,6 +12,7 @@ This project pins all image versions centrally in `collections/.env` using `IMAG
 ### 1. Discover current pins
 
 Read `collections/.env` and extract all `IMAGE_*` variables with their current values. Then scan for any hardcoded image references in:
+
 - `collections/wiremock/Containerfile` — `FROM wiremock/wiremock:<version>`
 - `Containerfile` (root) — check the `FROM` base image (currently `bellsoft/liberica-openjre-alpine:25`)
 - Any other `Dockerfile` or `Containerfile` found in the project
@@ -26,12 +27,14 @@ curl -s "https://registry.hub.docker.com/v2/repositories/<owner>/<image>/tags/?p
 ```
 
 For images on other registries (e.g. `quay.io/keycloak/keycloak`), use:
+
 ```bash
 curl -s "https://quay.io/api/v1/repository/keycloak/keycloak/tag/?limit=20&onlyActiveTags=true" \
   | python3 -c "import sys,json; tags=json.load(sys.stdin)['tags']; [print(t['name']) for t in tags]"
 ```
 
 **Tag selection rules — these matter to get right:**
+
 - Skip `latest`, `main`, `master`, `edge`, `nightly`, `snapshot` — these are moving targets
 - Skip release candidates: anything containing `rc`, `beta`, `alpha`, `dev`, `pre`
 - Skip architecture-specific tags: `arm64`, `amd64`, `linux/amd64`, `sha256-*`
@@ -41,12 +44,14 @@ curl -s "https://quay.io/api/v1/repository/keycloak/keycloak/tag/?limit=20&onlyA
 - Some images use a `v` prefix in their tags — Prometheus is a known case (`v3.12.0`). Check what format the current pin uses and match it.
 
 **Known quirks for this project's images:**
+
 - `prom/prometheus`: tags use `v` prefix — e.g. `v3.12.0`
 - `axllent/mailpit`: tags use `v` prefix — e.g. `v1.30.3`
 - `quay.io/keycloak/keycloak`: hosted on quay.io, not Docker Hub
 - `bellsoft/liberica-openjre-alpine`: tied to the Java version (`25`), only update patch versions within the same major
 
 Always verify a tag actually exists before writing it — pull it or check the manifest:
+
 ```bash
 podman pull <image>:<tag> 2>&1 | grep -E "error|Error|Writing manifest" | head -3
 ```
@@ -63,7 +68,7 @@ Do not touch the root `Containerfile` unless the base JRE image itself has a new
 
 Print a clear summary table:
 
-```
+```text
 Image                            Old           New           Status
 ────────────────────────────────────────────────────────────────────
 postgres                         17.10         18.1          ✓ updated
@@ -78,12 +83,14 @@ If a tag could not be resolved (API error, no matching tag), mark it as `⚠ ski
 ### 5. Optional: validate the compose starts
 
 If the user asks to verify, or if there were significant version jumps, run:
+
 ```bash
 podman compose --project spring-lessons --env-file ./collections/.env \
   --file ./collections/compose-env.yaml up --force-recreate --remove-orphans --detach
 ```
 
 Then wait for the health checks on `springdb`, `kafka`, and `keycloak` to resolve:
+
 ```bash
 until podman inspect spring-lessons_<service>_1 --format '{{.State.Health.Status}}' \
   2>/dev/null | grep -qE "healthy|unhealthy"; do sleep 3; done
