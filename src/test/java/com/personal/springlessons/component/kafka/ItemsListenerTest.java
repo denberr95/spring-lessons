@@ -16,16 +16,21 @@ import java.util.stream.Stream;
 import com.personal.springlessons.config.AppPropertiesConfig;
 import com.personal.springlessons.model.dto.ItemDTO;
 import com.personal.springlessons.model.dto.OrderItemsDTO;
+import com.personal.springlessons.model.dto.response.KafkaMessageItemDTO;
 import com.personal.springlessons.model.lov.Channel;
+import com.personal.springlessons.model.lov.ItemStatus;
 import com.personal.springlessons.repository.items.IItemsRepository;
 import com.personal.springlessons.repository.items.IOrderItemsRepository;
 import com.personal.springlessons.service.items.ItemsService;
+import com.personal.springlessons.util.Constants;
+import com.personal.springlessons.util.Methods;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.kafka.core.KafkaTemplate;
 
 @SpringBootTest
 class ItemsListenerTest {
@@ -41,6 +46,9 @@ class ItemsListenerTest {
 
   @Autowired
   private AppPropertiesConfig appPropertiesConfig;
+
+  @Autowired
+  private KafkaTemplate<String, KafkaMessageItemDTO> kafkaTemplate;
 
   private static final int TOTAL = 5;
 
@@ -88,14 +96,24 @@ class ItemsListenerTest {
   }
 
   @Test
-  void givenDuplicatedBarcode_whenUploadItems_thenDuplicatedBarcodeExceptionShouldBeThrown() {
+  void givenDuplicatedBarcodeMessages_whenListenerReceivesThem_thenItemsShouldBeDiscarded() {
     OrderItemsDTO order = new OrderItemsDTO();
     order.setItems(this.data);
 
-    this.itemsService.upload(order, Channel.NA);
+    OrderItemsDTO saved = this.itemsService.upload(order, Channel.NA);
     await().atMost(10, TimeUnit.SECONDS).until(() -> this.itemsRepository.count() == TOTAL);
 
-    this.itemsService.upload(order, Channel.NA);
+    // ItemsService rejects a second upload with the same barcodes, so publish the messages
+    // directly, as when two concurrent uploads both pass the service check.
+    for (ItemDTO item : this.data) {
+      KafkaMessageItemDTO message = new KafkaMessageItemDTO();
+      message.setBarcode(item.getBarcode());
+      message.setName(item.getName());
+      message.setPrice(item.getPrice());
+      message.setItemStatus(ItemStatus.UPLOAD);
+      message.setIdOrderItems(saved.getId());
+      this.kafkaTemplate.send(Methods.createKafkaMessage(message, Constants.TOPIC_ITEMS));
+    }
 
     Path csvDir = Paths.get(this.appPropertiesConfig.getCsvMetadata().getCsvDir());
     await().atMost(10, TimeUnit.SECONDS).until(() -> {
