@@ -4,6 +4,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Writer;
 import java.util.List;
+import java.util.UUID;
 
 import com.opencsv.bean.StatefulBeanToCsv;
 import com.opencsv.bean.StatefulBeanToCsvBuilder;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Component;
 public class DuplicatedBarcodeEvent {
 
   private static final Logger log = LoggerFactory.getLogger(DuplicatedBarcodeEvent.class);
+  private static final int RANDOM_SUFFIX_LENGTH = 8;
   private final AppPropertiesConfig appPropertiesConfig;
 
   public DuplicatedBarcodeEvent(AppPropertiesConfig appPropertiesConfig) {
@@ -35,8 +37,9 @@ public class DuplicatedBarcodeEvent {
   public void duplicatedBarcodeHandler(DiscardedItemCsv discardedItemCsv)
       throws IOException, CsvRequiredFieldEmptyException, CsvDataTypeMismatchException {
     log.info("Received event for duplicated barcode: '{}'", discardedItemCsv.getBarcode());
-    String baseName =
-        discardedItemCsv.getIdOrderItems() + Constants.C_UNDERSCORE + discardedItemCsv.getBarcode();
+    String baseName = discardedItemCsv.getIdOrderItems() + Constants.C_UNDERSCORE
+        + discardedItemCsv.getBarcode() + Constants.C_UNDERSCORE
+        + UUID.randomUUID().toString().substring(0, RANDOM_SUFFIX_LENGTH);
     String file = Methods.createFile(this.appPropertiesConfig.getCsvMetadata().getCsvDir(),
         baseName, Constants.CSV_EXT, true);
     try (Writer writer = new FileWriter(file)) {

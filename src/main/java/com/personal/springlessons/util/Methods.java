@@ -177,8 +177,12 @@ public final class Methods {
   }
 
   private static Path createFilePath(String folder, String fileName) throws IOException {
-    Path filePath = Paths.get(folder, fileName);
-    Files.createDirectories(filePath.getParent());
+    Path base = Paths.get(folder).toAbsolutePath().normalize();
+    Path filePath = base.resolve(fileName).normalize();
+    if (!base.equals(filePath.getParent())) {
+      throw new IllegalArgumentException("Invalid file name: '" + fileName + "'");
+    }
+    Files.createDirectories(base);
     return filePath;
   }
 

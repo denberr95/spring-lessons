@@ -128,7 +128,7 @@ class ItemsRestControllerTest {
 
     for (int i = 0; i < TOTAL; i++) {
       String name = "Controller-Item-Name-" + i;
-      String barcode = "Controller-Barcode-" + i;
+      String barcode = String.format("80000000000%02d", i);
       BigDecimal price = new BigDecimal("9999.99");
 
       ItemDTO itemDTO = new ItemDTO();
@@ -177,7 +177,7 @@ class ItemsRestControllerTest {
         new com.personal.springlessons.model.dto.OrderItemsDTO();
     ItemDTO item = new ItemDTO();
     item.setName("Forbidden Item");
-    item.setBarcode("CTRL-FRB001");
+    item.setBarcode("8000000009001");
     item.setPrice(new BigDecimal("9.99"));
     order.setItems(List.of(item));
 
@@ -190,7 +190,7 @@ class ItemsRestControllerTest {
   void givenInvalidAccessToken_whenDelete_thenReturnForbidden() {
     ItemDTO item = new ItemDTO();
     item.setName("Forbidden Delete Item");
-    item.setBarcode("CTRL-FRB002");
+    item.setBarcode("8000000009002");
     item.setPrice(new BigDecimal("1.00"));
 
     com.personal.springlessons.model.dto.OrderItemsDTO order =
@@ -207,7 +207,7 @@ class ItemsRestControllerTest {
   void givenItems_whenUpload_thenNoContent() {
     ItemDTO item = new ItemDTO();
     item.setName("Upload Item");
-    item.setBarcode("CTRL-UPL001");
+    item.setBarcode("8000000009101");
     item.setPrice(new BigDecimal("9.99"));
 
     com.personal.springlessons.model.dto.OrderItemsDTO order =
@@ -217,6 +217,26 @@ class ItemsRestControllerTest {
     this.restTestClient.post().uri(this.buildUrl("/items")).contentType(MediaType.APPLICATION_JSON)
         .headers(this.retrieveHttpHeaders(this.validToken)).body(order).exchange().expectStatus()
         .isOk();
+  }
+
+  @Test
+  void givenBarcodeWithPathTraversal_whenUpload_thenBadRequestAndNoOrderCreated() {
+    ItemDTO item = new ItemDTO();
+    item.setName("Path Traversal Item");
+    item.setBarcode("../../x");
+    item.setPrice(new BigDecimal("9.99"));
+
+    com.personal.springlessons.model.dto.OrderItemsDTO order =
+        new com.personal.springlessons.model.dto.OrderItemsDTO();
+    order.setItems(List.of(item));
+
+    long ordersBefore = this.orderItemsRepository.count();
+
+    this.restTestClient.post().uri(this.buildUrl("/items")).contentType(MediaType.APPLICATION_JSON)
+        .headers(this.retrieveHttpHeaders(this.validToken)).body(order).exchange().expectStatus()
+        .isBadRequest();
+
+    assertEquals(ordersBefore, this.orderItemsRepository.count());
   }
 
   @Test

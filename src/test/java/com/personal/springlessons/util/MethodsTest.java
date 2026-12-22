@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -20,10 +23,12 @@ import com.personal.springlessons.exception.InvalidUUIDException;
 import com.personal.springlessons.model.lov.DomainCategory;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.info.GitProperties;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -190,6 +195,31 @@ class MethodsTest {
     assertNotNull(result, "Result should not be null");
     assertEquals(Instant.ofEpochMilli(instantInMillis).atOffset(ZoneOffset.UTC), result,
         "OffsetDateTime should match converted instant");
+  }
+
+  @Test
+  void givenFileName_whenCreateFile_thenCreateFileInsideFolder(@TempDir Path tempDir)
+      throws IOException {
+    Path folder = tempDir.resolve("csv");
+
+    String file = Methods.createFile(folder.toString(), "order_12345678", ".csv", false);
+
+    assertEquals(folder.resolve("order_12345678.csv").toAbsolutePath().toString(), file);
+    assertThat(Path.of(file)).exists();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"../outside", "../../outside", "sub/../../outside", "sub/inside", "/tmp/outside"})
+  void givenFileNameOutsideFolder_whenCreateFile_thenThrowIllegalArgumentException(String name,
+      @TempDir Path tempDir) throws IOException {
+    Path folder = tempDir.resolve("csv");
+
+    assertThrows(IllegalArgumentException.class,
+        () -> Methods.createFile(folder.toString(), name, ".csv", false));
+    try (var files = Files.walk(tempDir)) {
+      assertThat(files.filter(Files::isRegularFile)).isEmpty();
+    }
   }
 
 }

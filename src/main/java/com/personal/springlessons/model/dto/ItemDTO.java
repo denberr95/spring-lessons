@@ -7,6 +7,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
@@ -28,9 +29,7 @@ public class ItemDTO {
       message = Constants.ERROR_MSG_LEN_VALIDATION)
   private String name;
 
-  @Size(min = Constants.I_VAL_1, max = Constants.I_VAL_50,
-      message = Constants.ERROR_MSG_LEN_VALIDATION)
-  @NotBlank(message = Constants.ERROR_MSG_NOT_BLANK) private String barcode;
+  @NotBlank(message = Constants.ERROR_MSG_NOT_BLANK) @Pattern(regexp = Constants.S_REGEX_BARCODE, message = Constants.ERROR_MSG_BARCODE) private String barcode;
 
   public ItemDTO() {
     // no-args constructor for Jackson deserialization and subclass use
