@@ -23,7 +23,7 @@ public final class Constants {
   public static final String SPAN_KEY_ID_ORDER_ITEMS = "id.order.items";
   public static final String SPAN_KEY_ID_ITEMS = "id.items";
   public static final String SPAN_KEY_ID_BOOKS = "id.books";
-  public static final String SPAN_KEY_EMAIL_TO = "email.to";
+  public static final String SPAN_KEY_ID_ACCOUNT = "id.account";
   public static final String SPAN_KEY_PAGE_NUMBER = "page.number";
   public static final String SPAN_KEY_PAGE_SIZE = "page.size";
 

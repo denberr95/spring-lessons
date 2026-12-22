@@ -28,12 +28,12 @@ public class EmailService {
 
   @Observed(name = "email.send", contextualName = "send-email")
   public void sendEmail(final AccountDTO accountDTO) {
-    log.info("Sending email to account: '{}'", accountDTO);
+    log.info("Sending email to account: '{}'", accountDTO.id());
 
     Observation currentObservation = this.observationRegistry.getCurrentObservation();
 
-    if (currentObservation != null && accountDTO.email() != null) {
-      currentObservation.highCardinalityKeyValue(Constants.SPAN_KEY_EMAIL_TO, accountDTO.email());
+    if (currentObservation != null && accountDTO.id() != null) {
+      currentObservation.highCardinalityKeyValue(Constants.SPAN_KEY_ID_ACCOUNT, accountDTO.id());
     }
 
     try {
@@ -44,11 +44,11 @@ public class EmailService {
       simpleMailMessage.setSubject("Welcome to Spring Lessons");
       simpleMailMessage.setText("Hello " + accountDTO.name() + " " + accountDTO.surname());
       this.javaMailSender.send(simpleMailMessage);
-      log.info("Email notified to: '{}'", accountDTO.email());
+      log.info("Email notified to account: '{}'", accountDTO.id());
 
     } catch (Exception e) {
-      throw new SpringLessonsApplicationException("Failed to send email to: " + accountDTO.email(),
-          e);
+      throw new SpringLessonsApplicationException(
+          "Failed to send email to account: " + accountDTO.id(), e);
     }
   }
 }
