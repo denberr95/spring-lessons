@@ -41,7 +41,6 @@ I codici non cambiano quando un punto viene risolto e tolto, quindi nella numera
 | [M6](#m6-barcode-usato-nel-nome-di-un-file) | Barcode usato nel nome di un file | File scritti fuori dalla cartella dei CSV | Piccolo |
 | [L1](#l1-lavvio-dipende-da-wiremock-e-mailpit) | L'avvio dipende da Wiremock e Mailpit | L'app non parte; email in log e span | Piccolo |
 | [L2](#l2-jacoco-senza-soglie-di-copertura) | JaCoCo senza soglie di copertura | CLAUDE.md promette un controllo che non esiste | Piccolo |
-| [L3](#l3-serializer-kafka-json-deprecati) | Serializer Kafka JSON deprecati | Rimozione in una futura versione di spring-kafka | Piccolo |
 | [L4](#l4-utente-grafana-nella-migrazione-v2) | Utente Grafana nella migrazione V2 | Password vuota, PostgreSQL in modalità `trust` | Medio |
 | [L6](#l6-stack-trace-nelle-risposte-di-errore) | Stack trace nelle risposte di errore | Dettagli interni esposti | Piccolo |
 | [L8](#l8-modalità-native-inutilizzabile) | Modalità `native` inutilizzabile | Codice morto nell'entrypoint | Piccolo |
@@ -357,14 +356,6 @@ Lato consumer, aggiungere i retry e una dead-letter topic:
 ```
 
 Correggere l'esclusione in `com/personal/springlessons/config/**`, oppure toglierla se le classi di configurazione vanno coperte. Se non si vuole una soglia, correggere invece CLAUDE.md.
-
-### L3. Serializer Kafka JSON deprecati
-
-**Dove:** [application.properties:97](../src/main/resources/application.properties#L97), [application.properties:99](../src/main/resources/application.properties#L99), [application.properties dei test:97](../src/test/resources/application.properties#L97), [application.properties dei test:99](../src/test/resources/application.properties#L99), [compose-app.yaml:100](../collections/compose-app.yaml#L100), [compose-app.yaml:102](../collections/compose-app.yaml#L102)
-
-**Problema.** `JsonSerializer` e `JsonDeserializer` sono deprecati in spring-kafka 4.2.
-
-**Soluzione.** Sostituirli con `JacksonJsonSerializer` e `JacksonJsonDeserializer` dello stesso package, in tutti i file elencati. Poi rilanciare i test Kafka per verificare gli header di tipo e i package fidati.
 
 ### L4. Utente Grafana nella migrazione V2
 
