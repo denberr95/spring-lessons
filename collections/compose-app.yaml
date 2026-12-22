@@ -10,7 +10,6 @@ services:
     hostname: spring-lessons
     environment:
       - TZ=${TZ}
-      - DEBUG_PORT=${DEBUG_PORT}
       - JAVA_OTHER_OPTIONS=-Dspring.profiles.active=runtime
       - IMPORT_SSL_CERTIFICATE=1
       - REMOTE_SERVICES=google.com:443
@@ -149,7 +148,6 @@ services:
     ports:
       - "8888:8888"  # serve web server
       - "8889:8889"  # serve actuator
-      - "5500:5500"    # serve jdwp
     networks:
       - spring-lessons
     depends_on:
