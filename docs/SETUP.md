@@ -1,6 +1,7 @@
 # Setup & Requirements — Spring Lessons
 
 - [Build Requirements](#build-requirements)
+- [Local Environment Requirements](#local-environment-requirements)
 - [Local Environment](#local-environment)
 - [VS Code Tasks Reference](#vs-code-tasks-reference)
 
@@ -18,6 +19,51 @@ The Maven Enforcer Plugin checks both versions in the `validate` phase, so an ol
 ### Test coverage
 
 `mvn verify` fails if JaCoCo measures less than 95% of lines or 80% of branches covered. The integration tests need the local infrastructure running, so start it before building. The report is written to `target/site/jacoco/index.html`.
+
+## Local Environment Requirements
+
+| Tool | Used for |
+| --- | --- |
+| Podman, with the `podman compose` command | Containers of the local infrastructure and of the application |
+| podman-compose | Provider that runs the `podman compose` commands |
+| pre-commit | Git hooks: formatting, linting and Conventional Commits messages |
+| Node.js | The markdownlint pre-commit hook |
+
+This setup was verified with Podman 6.2.0, podman-compose 1.6.0, pre-commit 4.3.0 and Node.js 26.
+
+### Install the tools
+
+- **Podman:** use the installer for your operating system from <https://podman.io/docs/installation>. On macOS and Windows, also create and start the Podman virtual machine with `podman machine init` and `podman machine start`.
+- **podman-compose and pre-commit:** they are Python tools. Install them with [pipx](https://pipx.pypa.io), which puts each tool in its own environment and its command on the `PATH`, instead of a global `pip install`:
+
+  ```bash
+  pipx install podman-compose
+  pipx install pre-commit
+  pipx ensurepath
+  ```
+
+- **Node.js:** use the installer from <https://nodejs.org> or a version manager such as nvm. The pre-commit configuration sets `node: system` in `default_language_version`, so the markdownlint hook runs with the `node` found on the `PATH` instead of downloading its own copy.
+
+Then install the Git hooks from the repository root. The configuration sets `default_install_hook_types`, so this installs both the `pre-commit` hook and the `commit-msg` hook that checks commit messages:
+
+```bash
+pre-commit install
+```
+
+### Use podman-compose as the compose provider
+
+`podman compose` runs an external compose provider. When none is configured, Podman tries `docker-compose` first and uses it whenever it is installed, even if podman-compose is on the `PATH`. The project commands need podman-compose: with docker-compose they fail with `unknown flag: --project`.
+
+Set the provider in your user `containers.conf`, which is `~/.config/containers/containers.conf` on Linux and macOS and `%APPDATA%\containers\containers.conf` on Windows. If the file already has an `[engine]` section, add the key to that section instead of repeating it.
+
+```toml
+[engine]
+compose_providers = ["podman-compose"]
+```
+
+The setting applies to the terminal, the VS Code tasks and the pre-commit hooks. As an alternative, export `PODMAN_COMPOSE_PROVIDER=podman-compose`, which applies only to the shells and applications that inherit the variable.
+
+To check the provider, run `podman compose version`: the first line of the output names it, as in `Executing external compose provider ".../podman-compose"`.
 
 ## Local Environment
 

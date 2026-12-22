@@ -59,6 +59,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Local Infrastructure
 
+- **Prerequisite:** `podman compose` must run with the podman-compose provider, never docker-compose. Check with `podman compose version`; see [Use podman-compose as the compose provider](../docs/SETUP.md#use-podman-compose-as-the-compose-provider).
 - **Start:** `podman compose --project spring-lessons --env-file ./collections/.env --file ./collections/compose-env.yaml up --force-recreate --remove-orphans --detach`
 - **Stop:** `podman compose --project spring-lessons --file ./collections/compose-env.yaml down`
 - **Cleanup Containers**: `podman container rm --all --force`
