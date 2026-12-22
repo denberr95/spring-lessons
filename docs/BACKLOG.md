@@ -6,7 +6,6 @@ Ogni punto ha un codice formato da una lettera, che indica la sezione, e da un n
 
 | Lettera | Significato | Sezione |
 | --- | --- | --- |
-| D | *Dependencies* | Aggiornamento a Spring Boot 4.2.1 |
 | H | *High* | Alta priorità |
 | M | *Medium* | Media priorità |
 | L | *Low* | Bassa priorità |
@@ -15,7 +14,6 @@ Ogni punto ha un codice formato da una lettera, che indica la sezione, e da un n
 I codici non cambiano quando un punto viene risolto e tolto, quindi nella numerazione possono esserci dei buchi.
 
 - [Riepilogo](#riepilogo)
-- [Aggiornamento a Spring Boot 4.2.1](#aggiornamento-a-spring-boot-421)
 - [Alta priorità](#alta-priorità)
 - [Media priorità](#media-priorità)
 - [Bassa priorità](#bassa-priorità)
@@ -28,107 +26,18 @@ I codici non cambiano quando un punto viene risolto e tolto, quindi nella numera
 
 | ID | Problema | Impatto | Lavoro |
 | --- | --- | --- | --- |
-| [D2](#d2-controllare-le-pagine-scalar-e-swagger-ui) | Controllare le pagine Scalar e Swagger UI | La UI di Scalar passa da 0.8.0 a 0.12.3 | Piccolo |
-| [H2](#h2-endpoint-soap-senza-autenticazione) | Endpoint SOAP senza autenticazione | Chiunque può leggere lo storico di audit | Piccolo |
-| [H3](#h3-bearer-token-scritti-nei-log) | Bearer token scritti nei log | Credenziali nei file di log e in Loki | Piccolo |
 | [M1](#m1-laudit-si-fida-dellheader-x-forwarded-for) | L'audit si fida dell'header `X-Forwarded-For` | IP falsificabili; un header lungo blocca tutte le scritture sui libri | Piccolo |
 | [M2](#m2-il-mapper-dei-libri-copia-lid-dal-body) | Il mapper dei libri copia l'id dal body | HTTP 500 con id non valido o modificato | Piccolo |
 | [M3](#m3-cancellazione-degli-item-non-sicura) | Cancellazione degli item non sicura | HTTP 500, validazione sbagliata, item di altri ordini cancellabili | Medio |
 | [M4](#m4-messaggi-kafka-inviati-prima-del-commit) | Messaggi Kafka inviati prima del commit | Item persi senza retry | Grande |
 | [M5](#m5-lupload-csv-non-controlla-i-duplicati) | L'upload CSV non controlla i duplicati | HTTP 500 invece di un errore per riga | Medio |
-| [M6](#m6-barcode-usato-nel-nome-di-un-file) | Barcode usato nel nome di un file | File scritti fuori dalla cartella dei CSV | Piccolo |
-| [L1](#l1-lavvio-dipende-da-wiremock-e-mailpit) | L'avvio dipende da Wiremock e Mailpit | L'app non parte; email in log e span | Piccolo |
-| [L4](#l4-utente-grafana-nella-migrazione-v2) | Utente Grafana nella migrazione V2 | Password vuota, PostgreSQL in modalità `trust` | Medio |
-| [L6](#l6-stack-trace-nelle-risposte-di-errore) | Stack trace nelle risposte di errore | Dettagli interni esposti | Piccolo |
-| [L8](#l8-modalità-native-inutilizzabile) | Modalità `native` inutilizzabile | Codice morto nell'entrypoint | Piccolo |
-| [L10](#l10-chiavi-di-firma-di-keycloak-nel-repository) | Chiavi di firma di Keycloak nel repository | Chi ha il repository può firmare token validi | Piccolo |
-| [L12](#l12-requisiti-dellinfrastruttura-locale-non-documentati) | Requisiti dell'infrastruttura locale non documentati | I comandi di CLAUDE.md falliscono senza `podman-compose` | Piccolo |
-| [B3](#b3-dipendenza-spring-boot-starter-kafka-test-inutilizzata) | Dipendenza `spring-boot-starter-kafka-test` inutilizzata | Il classpath dei test nasconde errori di runtime | Piccolo |
-| [B4](#b4-due-hook-di-pre-commit-non-funzionano) | Due hook di pre-commit non funzionano | Errori di formattazione non rilevati | Piccolo |
-
----
-
-## Aggiornamento a Spring Boot 4.2.1
-
-L'aggiornamento è nel commit `f77ee87`:
-
-- `spring-boot-starter-parent` da 4.2.0 a 4.2.1 (patch release di Spring Framework, Security, Data, Kafka, WS, Hibernate, Jetty, Micrometer, driver PostgreSQL, Logback e Jackson);
-- `org.springdoc.version` da 3.2.1 a 3.3.0;
-- `jaxb2-maven-plugin.version` da 4.3.0 a 4.3.1.
-
-Le classi JAXB rigenerate con il nuovo plugin sono identiche alle precedenti, a parte la data di generazione. Il 22/12/2026 `mvn verify` con l'infrastruttura locale ha eseguito tutti i 198 test sulle nuove versioni, senza fallimenti. Resta da controllare solo la UI.
-
-### D2. Controllare le pagine Scalar e Swagger UI
-
-**Problema.** SpringDoc 3.3.0 porta la UI di Scalar da 0.8.0 a 0.12.3 e Swagger UI da 5.35.1 a 5.36.0.
-
-**Soluzione.** Avviare l'applicazione con `mvn spring-boot:run --file pom.xml --settings settings.xml -Dspring-boot.run.profiles=default,linux`, poi verificare che le pagine rispondano:
-
-```bash
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8888/spring-app/scalar
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8888/spring-app/swagger-ui/index.html
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8888/spring-app/v3/api-docs
-```
-
-Poi aprire le due pagine nel browser e provare una chiamata autorizzata con il flusso client credentials.
+| [L13](#l13-un-handler-generico-delle-eccezioni-trasformerebbe-i-403-in-500) | Un handler generico delle eccezioni trasformerebbe i 403 in 500 | Rifiuti di autorizzazione restituiti come errori interni | Piccolo |
 
 ---
 
 ## Alta priorità
 
-### H2. Endpoint SOAP senza autenticazione
-
-**Dove:** [SecurityConfig.java:20](../src/main/java/com/personal/springlessons/config/SecurityConfig.java#L20), [PlatformHistoryEndpoint.java:31](../src/main/java/com/personal/springlessons/endpoint/PlatformHistoryEndpoint.java#L31)
-
-**Problema.** La catena di sicurezza non ha regole `authorizeHttpRequests`: l'applicazione è protetta solo dai `@PreAuthorize` dei controller REST. L'endpoint SOAP non ne ha, e `PlatformHistoryEndpointTest` lo chiama senza token e passa. Chiunque può leggere lo storico di audit di un libro: indirizzo IP, client id e utente di ogni modifica.
-
-**Soluzione.** Aggiungere una regola sugli URL nella catena di sicurezza, che copre anche gli endpoint SOAP futuri:
-
-```java
-import static org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.pathPattern;
-
-http.authorizeHttpRequests(auth -> auth
-    .requestMatchers(pathPattern(HttpMethod.GET, "/ws-soap/*.wsdl")).permitAll()
-    .requestMatchers(pathPattern("/ws-soap/**")).hasAuthority("SCOPE_books:get")
-    .anyRequest().permitAll())
-```
-
-- Va usato il metodo statico `pathPattern(...)`. Spring Boot 4.2 configura il builder dei matcher con `spring.mvc.servlet.path` (`/spring-app`) come base, quindi `requestMatchers("/ws-soap/**")` corrisponderebbe a `/spring-app/ws-soap/**` e mai al servlet SOAP, che è montato su `/ws-soap/*`.
-- `anyRequest().permitAll()` lascia invariato tutto il resto: endpoint REST protetti dai `@PreAuthorize`, Swagger, Scalar e actuator. La stessa catena vale anche sulla porta di management 8889.
-- Si può riusare lo scope `books:get`, che dà già accesso agli stessi dati tramite `GET /books`, oppure aggiungere uno scope dedicato `books:history` all'export del realm Keycloak.
-- L'actuator `env` maschera già i valori per default, ma `beans` e `mappings` rivelano la struttura interna. Nel profilo runtime, ridurre `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE` ([compose-app.yaml:47](../collections/compose-app.yaml#L47)) a `health,info,prometheus,sbom`.
-
-**Verifica.** Far inviare un token a `PlatformHistoryEndpointTest`, con un `WebServiceMessageCallback` che aggiunge l'header `Authorization` tramite `TransportContextHolder` e `HeadersAwareSenderWebServiceConnection.addRequestHeader`. Aggiungere due test: senza token risponde 401, con `client-id-test-no-permission` risponde 403.
-
-### H3. Bearer token scritti nei log
-
-**Dove:** [FailureAuthenticationEvent.java:20](../src/main/java/com/personal/springlessons/component/event/FailureAuthenticationEvent.java#L20), [HttpServerLoggingFilter.java:92](../src/main/java/com/personal/springlessons/component/filter/HttpServerLoggingFilter.java#L92), [HttpClientInterceptor.java:38](../src/main/java/com/personal/springlessons/component/interceptor/HttpClientInterceptor.java#L38), [logback-spring.xml:7](../src/main/resources/logback-spring.xml#L7), [compose-app.yaml:140](../collections/compose-app.yaml#L140)
-
-**Problema.** `FailureAuthenticationEvent` logga la richiesta di autenticazione. In Spring Security 7.2 il suo `toString()` include il principal, che per un `BearerTokenAuthenticationToken` è il token in chiaro. Il messaggio è a livello `TRACE`, che è il livello di default del package dell'applicazione sia in `logback-spring.xml` sia in compose, e l'appender OpenTelemetry lo invia a Loki. Inoltre `HttpServerLoggingFilter` logga tutti gli header della richiesta, compreso `Authorization`; il filtro è attivo in compose e nei test.
-
-**Soluzione.**
-
-1. Loggare solo il tipo della richiesta. Non sostituirlo con `getName()`: per questo tipo di token il nome è il token stesso.
-
-   ```java
-   Authentication request = failures.getException().getAuthenticationRequest();
-   log.debug("Failure authentication request type: '{}'",
-       request != null ? request.getClass().getSimpleName() : "n/a");
-   ```
-
-2. Mascherare gli header sensibili in `HttpServerLoggingFilter.getHeadersAsString` (riga 158) e in `HttpClientInterceptor`, con un helper condiviso in `Methods`:
-
-   ```java
-   private static final Set<String> SENSITIVE_HEADERS =
-       Set.of("authorization", "proxy-authorization", "cookie", "set-cookie");
-   // ...
-   String headerValue = SENSITIVE_HEADERS.contains(headerName.toLowerCase(Locale.ROOT))
-       ? "******" : Objects.toString(headerValueResolver.apply(headerName), "");
-   ```
-
-3. Portare il livello di default a `INFO` in `logback-spring.xml` e in `compose-app.yaml`.
-
-**Verifica.** Un test del filtro con `OutputCaptureExtension` invia `Authorization: Bearer abc.def` e verifica che `abc.def` non compaia nell'output.
+Nessun punto aperto.
 
 ---
 
@@ -263,171 +172,42 @@ Lato consumer, aggiungere i retry e una dead-letter topic:
 
 **Verifica.** Un CSV con due righe identiche, e uno con un libro già presente, rispondono con un errore di validazione e non salvano nulla.
 
-### M6. Barcode usato nel nome di un file
-
-**Dove:** [ItemDTO.java:33](../src/main/java/com/personal/springlessons/model/dto/ItemDTO.java#L33), [DuplicatedBarcodeEvent.java:38](../src/main/java/com/personal/springlessons/component/event/DuplicatedBarcodeEvent.java#L38), [Methods.java:179](../src/main/java/com/personal/springlessons/util/Methods.java#L179)
-
-**Problema.** Il barcode non ha vincoli di formato ed entra nel nome del file CSV degli item scartati: un valore come `../../x` scrive fuori dalla cartella dei CSV. Il timestamp nel nome ha la precisione del secondo, quindi due scarti dello stesso ordine e barcode nello stesso secondo fanno fallire `Files.createFile`.
-
-**Soluzione.**
-
-- Aggiungere `@Pattern(regexp = "^[A-Za-z0-9_-]{1,50}$")` su `ItemDTO.barcode`. Tutti i barcode usati nei test lo rispettano.
-- In `createFilePath`, normalizzare il percorso e verificare che resti nella cartella:
-
-  ```java
-  Path base = Paths.get(folder).toAbsolutePath().normalize();
-  Path filePath = base.resolve(fileName).normalize();
-  if (!filePath.startsWith(base)) {
-    throw new IllegalArgumentException("Invalid file name: " + fileName);
-  }
-  ```
-
-- Aggiungere un breve suffisso casuale al nome del file di scarto. Non cambiare `S_DATE_TIME_FORMAT_1`: serve anche per il nome del file CSV scaricato ([BooksService.java:200](../src/main/java/com/personal/springlessons/service/books/BooksService.java#L200)).
-
-**Verifica.** Un upload con barcode `../../x` risponde 400; uno unit test di `createFile` con `..` nel nome solleva un'eccezione.
-
 ---
 
 ## Bassa priorità
 
-### L1. L'avvio dipende da Wiremock e Mailpit
+### L13. Un handler generico delle eccezioni trasformerebbe i 403 in 500
 
-**Dove:** [AccountsRunner.java:38](../src/main/java/com/personal/springlessons/component/runner/AccountsRunner.java#L38), [application.properties:108](../src/main/resources/application.properties#L108), [EmailService.java:31](../src/main/java/com/personal/springlessons/service/email/EmailService.java#L31), [EmailService.java:36](../src/main/java/com/personal/springlessons/service/email/EmailService.java#L36)
+**Dove:** [CommonRestControllerAdvice.java:51](../src/main/java/com/personal/springlessons/controller/CommonRestControllerAdvice.java#L51), [SecurityConfig.java:25](../src/main/java/com/personal/springlessons/config/SecurityConfig.java#L25)
 
-**Problema.** Il runner chiama Wiremock e invia le email durante l'avvio, e `spring.mail.test-connection=true` controlla il server di posta all'avvio: se uno dei due servizi non risponde, l'applicazione non parte. L'account intero, email compresa, finisce nei log e l'email viene aggiunta allo span.
+**Problema.** Quando un `@PreAuthorize` rifiuta una richiesta, il controller solleva una `AccessDeniedException`. Oggi nessun `@ExceptionHandler` la intercetta, quindi arriva a Spring Security, che risponde 403 tramite `CustomAccessDeniedHandler`. Se in `CommonRestControllerAdvice` si aggiunge un `@ExceptionHandler(Exception.class)` generico, quell'handler intercetta anche la `AccessDeniedException` e risponde 500. I test che si aspettano 403 ([BooksRestControllerTest.java:147](../src/test/java/com/personal/springlessons/controller/books/BooksRestControllerTest.java#L147), [ItemsRestControllerTest.java:165](../src/test/java/com/personal/springlessons/controller/items/ItemsRestControllerTest.java#L165)) se ne accorgerebbero, ma solo dopo la modifica.
 
-**Soluzione.**
+**Soluzione.** Prima o insieme all'handler generico, aggiungere in `CommonRestControllerAdvice` un handler specifico che rilancia l'eccezione, così la risposta resta quella di `CustomAccessDeniedHandler`:
 
-- Eseguire il runner su `ApplicationReadyEvent` con `@Async`, dentro un try/catch che logga un warning.
-- Impostare `spring.mail.test-connection=false`; l'health indicator della posta continua a segnalare lo stato del server.
-- Loggare un identificativo non personale invece dell'account intero, e togliere l'email dallo span.
-
-**Verifica.** Con Wiremock fermo, l'applicazione parte e logga un warning.
-
-### L4. Utente Grafana nella migrazione V2
-
-**Dove:** [V2__create_user_grafana.sql](../src/main/resources/db/migration/V2__create_user_grafana.sql), [compose-env.yaml:11](../collections/compose-env.yaml#L11), [postgresql.yaml:8](../collections/grafana/provisioning/datasources/postgresql.yaml#L8)
-
-**Problema.** La migrazione crea il ruolo `grafanareader` con una password vuota, che funziona solo perché PostgreSQL gira in modalità `trust`. Inoltre contiene il nome del database `spring` scritto a mano e richiede che l'utente dell'applicazione abbia il privilegio `CREATEROLE`.
-
-**Soluzione.** Non modificare V2: Flyway rifiuterebbe tutti i database dove è già stata eseguita, perché il checksum cambia. Aggiungere invece una nuova migrazione:
-
-```sql
-ALTER ROLE grafanareader WITH PASSWORD '${grafana_reader_password}';
+```java
+@ExceptionHandler(AccessDeniedException.class)
+public void handleAccessDeniedException(AccessDeniedException e) {
+  throw e;
+}
 ```
 
-- Valorizzare `spring.flyway.placeholders.grafana_reader_password` da una variabile d'ambiente nel profilo runtime, con un valore locale per lo sviluppo.
-- Impostare la stessa password nel datasource di Grafana.
-- Togliere `POSTGRES_HOST_AUTH_METHOD=trust`, dopo aver verificato che tutti i client inviino la propria password.
+Spring sceglie l'handler più specifico, e quando un handler rilancia la stessa eccezione la lascia proseguire fino ai filtri di Spring Security. Lo stesso vale per `AuthenticationException`, che deve arrivare a `CustomAuthenticationEntryPoint`.
 
-### L6. Stack trace nelle risposte di errore
-
-**Dove:** [application.properties:11](../src/main/resources/application.properties#L11), [application.properties:15](../src/main/resources/application.properties#L15), [compose-app.yaml:25](../collections/compose-app.yaml#L25), [compose-app.yaml:29](../collections/compose-app.yaml#L29)
-
-**Problema.** Le risposte di errore includono la classe dell'eccezione e lo stack trace, anche nel profilo runtime.
-
-**Soluzione.**
-
-- In compose, impostare `SPRING_WEB_ERROR_INCLUDE_EXCEPTION=false` e `SPRING_WEB_ERROR_INCLUDE_STACKTRACE=never`.
-- In locale, usare `on_param` invece di `always`.
-- Se in futuro si aggiunge un `@ExceptionHandler(Exception.class)` generico in `CommonRestControllerAdvice`, aggiungere anche un handler specifico per `AccessDeniedException` che risponde 403; altrimenti l'handler generico intercetta i rifiuti dei `@PreAuthorize` e risponde 500.
-
-### L8. Modalità native inutilizzabile
-
-**Dove:** [entrypoint.sh:84](../entrypoint.sh#L84), [entrypoint.sh:222](../entrypoint.sh#L222), [entrypoint.sh:235](../entrypoint.sh#L235)
-
-**Problema.** La modalità `native` esegue `/app/app`, che nessuna build produce.
-
-**Soluzione.** Togliere dall'entrypoint il ramo `native`, `run_native`, `build_native_cmd` e `NATIVE_OPTS`. Reintrodurli insieme a una vera build GraalVM (`native-maven-plugin` e uno stage di build nel Containerfile); con Hibernate, Envers e Kafka servono reflection hint e non è banale.
-
-### L10. Chiavi di firma di Keycloak nel repository
-
-**Dove:** [master-realm.json:1946](../collections/keycloak/export/master-realm.json#L1946), [compose-keycloak-export.yaml](../collections/compose-keycloak-export.yaml)
-
-**Problema.** L'export del realm master contiene i quattro provider di chiavi di Keycloak con il materiale segreto in chiaro: le chiavi private RSA di firma (`rsa-generated`) e di cifratura (`rsa-enc-generated`), e i segreti HMAC (`hmac-generated-hs512`) e AES (`aes-generated`). Il file è versionato, quindi chiunque abbia il repository può firmare token che un Keycloak con questo export, e ogni applicazione che si fida di lui, considerano validi. Finché l'export resta in locale il rischio è basso; diventa serio se viene importato in un altro ambiente. Ogni nuovo export fatto con `compose-keycloak-export.yaml` rimette le chiavi nel file.
-
-**Soluzione.**
-
-- Togliere dall'export la sezione `org.keycloak.keys.KeyProvider` (dentro `components`): all'import Keycloak genera chiavi nuove quando l'export non ne contiene. L'applicazione non ne risente, perché scarica le chiavi pubbliche dal JWKS di Keycloak (`jwk-set-uri`), e i test chiedono i token a Keycloak a ogni esecuzione.
-- Ripulire anche gli export futuri, con un passo dopo l'export che rimuove la sezione, per esempio `jq 'del(.components["org.keycloak.keys.KeyProvider"])'`.
-- Le chiavi restano nella storia git. Finché l'export è usato solo in locale non serve riscriverla; se fosse stato importato in un altro ambiente, lì vanno ruotate le chiavi (Realm settings → Keys: aggiungere un nuovo provider e disattivare quelli vecchi).
-
-Lo stesso file contiene anche i secret dei 10 client confidenziali. Sono credenziali pensate per l'ambiente locale, e i test le usano da `test.properties`, quindi possono restare; non vanno però riusate in nessun altro ambiente.
-
-**Verifica.** Dopo l'import, `http://localhost:8080/realms/master/protocol/openid-connect/certs` espone chiavi diverse da quelle di prima (il `kid` cambia), e i test passano.
-
-### L12. Requisiti dell'infrastruttura locale non documentati
-
-**Dove:** [SETUP.md](SETUP.md), [CLAUDE.md:62](../.claude/CLAUDE.md#L62)
-
-**Problema.** I requisiti di SETUP.md elencano solo JDK e Maven: mancano Podman, `podman-compose`, `pre-commit` e Node, che serve all'hook di markdownlint (vedi [B4](#b4-due-hook-di-pre-commit-non-funzionano)). I comandi dell'infrastruttura in CLAUDE.md usano `podman compose`, che delega al primo provider che trova: senza `podman-compose` usa `docker-compose`, se installato, e i comandi falliscono con `unknown flag: --project`, perché solo `podman-compose` accetta `--project` come abbreviazione di `--project-name`.
-
-**Soluzione.**
-
-- Aggiungere a SETUP.md Podman, `podman-compose`, `pre-commit` e Node, con il modo consigliato per installarli; per i pacchetti Python, `pipx` o un venv invece di `pip` globale.
-- Documentare come forzare il provider: `export PODMAN_COMPOSE_PROVIDER="$(command -v podman-compose)"` prima dei comandi `podman compose`. In alternativa, chiamare direttamente `podman-compose` con le stesse opzioni.
-
-**Verifica.** Con `PODMAN_COMPOSE_PROVIDER` impostato, `podman compose version` mostra `podman-compose` come provider esterno, e il comando di avvio di CLAUDE.md porta su l'infrastruttura.
+**Verifica.** Con un handler generico aggiunto, i test che si aspettano 403 passano ancora e il corpo della risposta non cambia.
 
 ---
 
 ## Build
 
-### B3. Dipendenza spring-boot-starter-kafka-test inutilizzata
-
-**Dove:** [pom.xml:196](../pom.xml#L196)
-
-**Problema.** Nessun test usa `spring-kafka-test`: non ci sono né `@EmbeddedKafka` né `KafkaTestUtils`, e i test usano il broker reale su `localhost:29092`. La dipendenza porta però nel classpath dei test il broker embedded e, insieme a lui, Jackson 2 (`com.fasterxml.jackson.databind`), che a runtime non c'è. Per questo i test non si erano accorti che i vecchi `JsonSerializer` e `JsonDeserializer` di Kafka, basati su Jackson 2, non funzionavano fuori dai test (corretto nel commit `6c114bc`).
-
-**Soluzione.** Togliere `spring-boot-starter-kafka-test` dal pom. Rimetterla insieme al primo test che userà un broker embedded.
-
-**Verifica.** `mvn dependency:tree -Dincludes=com.fasterxml.jackson.core:jackson-databind` non trova più Jackson 2, e `mvn verify` con l'infrastruttura attiva passa.
-
-### B4. Due hook di pre-commit non funzionano
-
-**Dove:** [.pre-commit-config.yaml:38](../.pre-commit-config.yaml#L38), [.pre-commit-config.yaml:62](../.pre-commit-config.yaml#L62)
-
-**Problema.**
-
-- `markdownlint`: pre-commit scarica Node con `nodeenv`, che va in errore leggendo la versione (`ValueError: invalid literal for int() with base 10: '0-alpha'`), quindi l'hook non parte. Così sono passati inosservati 17 errori in tre file: [commit-conventional/SKILL.md](../.claude/skills/commit-conventional/SKILL.md) (MD029, MD047), [update-docker-images/SKILL.md](../.claude/skills/update-docker-images/SKILL.md) (MD031, MD032, MD040) e [update-precommit-hooks/SKILL.md](../.claude/skills/update-precommit-hooks/SKILL.md) (MD060).
-- `compose-validator`: ha `language: system` e chiama `podman-compose`, che quindi va installato a parte; se manca, l'hook fallisce con `Executable podman-compose not found`.
-
-**Soluzione.**
-
-- In testa a `.pre-commit-config.yaml`, far usare il Node già installato invece di scaricarlo:
-
-  ```yaml
-  default_language_version:
-    node: system
-  ```
-
-- Far installare `podman-compose` a pre-commit, nel suo ambiente:
-
-  ```yaml
-  - id: compose-validator
-    name: Validate Compose Local Application
-    language: python
-    additional_dependencies: [podman-compose==1.6.0]
-    entry: podman-compose --file ./collections/compose-env.yaml --file ./collections/compose-app.yaml config
-    pass_filenames: false
-  ```
-
-- Correggere i 17 errori nei tre `SKILL.md`.
-
-Le due modifiche alla configurazione sono state provate il 22/12/2026 con una copia temporanea del file: markdownlint parte e segnala gli errori elencati sopra, e `compose-validator` passa.
-
-**Verifica.** `pre-commit run --all-files` passa.
+Nessun punto aperto.
 
 ---
 
 ## Ordine consigliato
 
-1. B4: rimette in funzione i controlli di pre-commit, che servono per tutte le correzioni successive.
-2. D2: controllare la UI dopo l'aggiornamento delle dipendenze.
-3. H2 e H3: pochi minuti ciascuno.
-4. M2, M3 e M1: correzioni piccole che eliminano degli HTTP 500.
-5. M6 e M5.
-6. M4: la modifica più invasiva.
-7. I punti L rimasti e B3.
+1. M2, M3 e M1: correzioni piccole che eliminano degli HTTP 500.
+2. M5.
+3. M4: la modifica più invasiva.
+4. I punti L rimasti.
 
 Ogni correzione va accompagnata dal test indicato nella sua verifica.
