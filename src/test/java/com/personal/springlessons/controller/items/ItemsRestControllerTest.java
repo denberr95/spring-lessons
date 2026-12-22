@@ -1,5 +1,7 @@
 package com.personal.springlessons.controller.items;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -215,6 +217,26 @@ class ItemsRestControllerTest {
     this.restTestClient.post().uri(this.buildUrl("/items")).contentType(MediaType.APPLICATION_JSON)
         .headers(this.retrieveHttpHeaders(this.validToken)).body(order).exchange().expectStatus()
         .isOk();
+  }
+
+  @Test
+  void givenExistingBarcode_whenUpload_thenConflictAndNoOrderCreated() {
+    ItemDTO item = new ItemDTO();
+    item.setName("Duplicated Item");
+    item.setBarcode(this.data.get(0).getBarcode());
+    item.setPrice(new BigDecimal("9.99"));
+
+    com.personal.springlessons.model.dto.OrderItemsDTO order =
+        new com.personal.springlessons.model.dto.OrderItemsDTO();
+    order.setItems(List.of(item));
+
+    long ordersBefore = this.orderItemsRepository.count();
+
+    this.restTestClient.post().uri(this.buildUrl("/items")).contentType(MediaType.APPLICATION_JSON)
+        .headers(this.retrieveHttpHeaders(this.validToken)).body(order).exchange().expectStatus()
+        .isEqualTo(409);
+
+    assertEquals(ordersBefore, this.orderItemsRepository.count());
   }
 
   @Test

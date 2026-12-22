@@ -1,5 +1,6 @@
 package com.personal.springlessons.repository.items;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,6 +13,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface IItemsRepository extends JpaRepository<ItemsEntity, UUID> {
 
   Optional<ItemsEntity> findByBarcode(String barcode);
+
+  List<ItemsEntity> findByBarcodeIn(Collection<String> barcodes);
 
   Optional<List<ItemsEntity>> findByOrderItemsEntity(OrderItemsEntity orderItemsEntity);
 }

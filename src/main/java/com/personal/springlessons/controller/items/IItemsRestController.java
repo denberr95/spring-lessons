@@ -3,6 +3,7 @@ package com.personal.springlessons.controller.items;
 import jakarta.validation.Valid;
 
 import com.personal.springlessons.model.dto.OrderItemsDTO;
+import com.personal.springlessons.model.dto.response.DuplicatedItemsResponseDTO;
 import com.personal.springlessons.model.dto.response.GenericErrorResponseDTO;
 import com.personal.springlessons.model.dto.response.InvalidArgumentTypeResponseDTO;
 import com.personal.springlessons.model.dto.response.NotReadableBodyRequestResponseDTO;
@@ -48,6 +49,8 @@ public interface IItemsRestController {
       content = {@Content(schema = @Schema(implementation = GenericErrorResponseDTO.class))})
   @ApiResponse(responseCode = "403", description = "Forbidden",
       content = {@Content(schema = @Schema(implementation = GenericErrorResponseDTO.class))})
+  @ApiResponse(responseCode = "409", description = "Conflict",
+      content = {@Content(schema = @Schema(implementation = DuplicatedItemsResponseDTO.class))})
   @ApiResponse(responseCode = "500", description = "Internal Server Error",
       content = {@Content(schema = @Schema(implementation = GenericErrorResponseDTO.class))})
   ResponseEntity<OrderItemsDTO> upload(@Valid @RequestBody final OrderItemsDTO order,
