@@ -1,5 +1,9 @@
 package com.personal.springlessons.controller.books;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.List;
@@ -246,6 +250,23 @@ class BooksRestControllerTest {
   }
 
   @Test
+  void givenBodyWithExistingId_whenSave_thenCreateANewBookAndKeepTheExistingOne() {
+    BookDTO existing = this.bookService.getAll().getBookDTOs().get(0);
+    BookDTO newBook = new BookDTO(existing.id(), "Body Id Book", 321,
+        LocalDate.of(2024, Month.JULY, 1), Genre.MYSTERY);
+
+    BookDTO created =
+        this.restTestClient.post().uri(this.baseUrl).contentType(MediaType.APPLICATION_JSON)
+            .headers(this.retrieveHttpHeaders(this.validToken)).body(newBook).exchange()
+            .expectStatus().isCreated().expectBody(BookDTO.class).returnResult().getResponseBody();
+
+    assertNotNull(created);
+    assertNotEquals(existing.id(), created.id());
+    assertEquals(existing.name(), this.bookService.getById(existing.id()).getBookDTO().name());
+    assertEquals(TOTAL + 1, this.bookService.getAll().getBookDTOs().size());
+  }
+
+  @Test
   void givenExistingBook_whenSave_thenReturnDuplicatedBook() {
     List<BookDTO> books = this.bookService.getAll().getBookDTOs();
     BookDTO existing = books.get(0);
@@ -309,6 +330,28 @@ class BooksRestControllerTest {
           this.retrieveHttpHeaders(this.validToken).accept(headers);
           headers.add(HttpHeaders.IF_MATCH, etag);
         }).body(updated).exchange().expectStatus().isOk();
+  }
+
+  @Test
+  void givenBodyWithAnotherId_whenUpdate_thenUpdateOnlyTheBookOfThePath() {
+    List<BookDTO> books = this.bookService.getAll().getBookDTOs();
+    BookDTO target = books.get(0);
+    BookDTO other = books.get(1);
+    String etag = this.bookService.getById(target.id()).getHttpHeaders().getFirst("ETag");
+    BookDTO updated = new BookDTO(other.id(), "Updated By Path", 222,
+        LocalDate.of(2025, Month.MARCH, 1), Genre.FANTASY);
+
+    BookDTO result = this.restTestClient.put().uri(String.format(this.resourceUrl, target.id()))
+        .contentType(MediaType.APPLICATION_JSON).headers(headers -> {
+          this.retrieveHttpHeaders(this.validToken).accept(headers);
+          headers.add(HttpHeaders.IF_MATCH, etag);
+        }).body(updated).exchange().expectStatus().isOk().expectBody(BookDTO.class).returnResult()
+        .getResponseBody();
+
+    assertNotNull(result);
+    assertEquals(target.id(), result.id());
+    assertEquals("Updated By Path", this.bookService.getById(target.id()).getBookDTO().name());
+    assertEquals(other.name(), this.bookService.getById(other.id()).getBookDTO().name());
   }
 
   @Test
