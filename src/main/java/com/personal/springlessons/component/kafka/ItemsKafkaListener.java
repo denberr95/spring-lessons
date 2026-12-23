@@ -1,5 +1,6 @@
 package com.personal.springlessons.component.kafka;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import com.personal.springlessons.exception.items.DuplicatedBarcodeException;
@@ -12,6 +13,7 @@ import com.personal.springlessons.repository.items.IOrderItemsRepository;
 import com.personal.springlessons.util.Constants;
 import com.personal.springlessons.util.Methods;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -100,25 +102,41 @@ public class ItemsKafkaListener {
     try (var _ = this.tracer.withSpan(span.start())) {
       log.info("Received item to delete: '{}'", message);
 
-      span.tag(Constants.SPAN_KEY_ID_ORDER_ITEMS, message.getIdOrderItems());
-      span.tag(Constants.SPAN_KEY_ID_ITEMS, message.getId());
-      span.tag(Constants.SPAN_KEY_BARCODE, message.getBarcode());
+      tagIfPresent(span, Constants.SPAN_KEY_ID_ORDER_ITEMS, message.getIdOrderItems());
+      tagIfPresent(span, Constants.SPAN_KEY_ID_ITEMS, message.getId());
+      tagIfPresent(span, Constants.SPAN_KEY_BARCODE, message.getBarcode());
 
       UUID idItem = Methods.idValidation(message.getId());
+      UUID idOrderItems = Methods.idValidation(message.getIdOrderItems());
 
-      this.itemRepository.findById(idItem).ifPresent(item -> {
-        OrderItemsEntity orderItemsEntity = item.getOrderItemsEntity();
-        orderItemsEntity.getItems().remove(item);
-        span.event("Removed item successfully");
-        if (orderItemsEntity.getItems().isEmpty()) {
-          log.info("No more items for OrderItemsEntity '{}' deleting parent",
-              orderItemsEntity.getId());
-          this.iOrderItemsRepository.delete(orderItemsEntity);
-          span.event("Removed order items successfully");
-        }
-      });
+      // Look the item up inside its order: knowing the id of an item is not enough to delete it
+      // from another order.
+      Optional<ItemsEntity> found =
+          this.itemRepository.findByIdAndOrderItemsEntityId(idItem, idOrderItems);
+      if (found.isEmpty()) {
+        log.warn("Item '{}' not found in order '{}', nothing deleted", idItem, idOrderItems);
+        span.event("Item not found in order");
+        return;
+      }
+
+      ItemsEntity item = found.get();
+      OrderItemsEntity orderItemsEntity = item.getOrderItemsEntity();
+      orderItemsEntity.getItems().remove(item);
+      span.event("Removed item successfully");
+      if (orderItemsEntity.getItems().isEmpty()) {
+        log.info("No more items for OrderItemsEntity '{}' deleting parent",
+            orderItemsEntity.getId());
+        this.iOrderItemsRepository.delete(orderItemsEntity);
+        span.event("Removed order items successfully");
+      }
     } finally {
       span.end();
+    }
+  }
+
+  private static void tagIfPresent(Span span, String key, @Nullable String value) {
+    if (value != null) {
+      span.tag(key, value);
     }
   }
 }

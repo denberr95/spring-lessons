@@ -2,6 +2,7 @@ package com.personal.springlessons.controller.items;
 
 import jakarta.validation.Valid;
 
+import com.personal.springlessons.model.dto.OnDelete;
 import com.personal.springlessons.model.dto.OrderItemsDTO;
 import com.personal.springlessons.model.dto.response.DuplicatedItemsResponseDTO;
 import com.personal.springlessons.model.dto.response.GenericErrorResponseDTO;
@@ -70,7 +71,7 @@ public interface IItemsRestController {
       content = {@Content(schema = @Schema(implementation = GenericErrorResponseDTO.class))})
   @ApiResponse(responseCode = "500", description = "Internal Server Error",
       content = {@Content(schema = @Schema(implementation = GenericErrorResponseDTO.class))})
-  ResponseEntity<Void> delete(@Valid @RequestBody final OrderItemsDTO order,
+  ResponseEntity<Void> delete(@Validated(OnDelete.class) @RequestBody final OrderItemsDTO order,
       @RequestHeader final Channel channel);
 
   @SecurityRequirement(name = "oauth2", scopes = "items:get")

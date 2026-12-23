@@ -2,6 +2,7 @@ package com.personal.springlessons.component.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -10,13 +11,16 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import com.personal.springlessons.config.AppPropertiesConfig;
+import com.personal.springlessons.exception.InvalidUUIDException;
 import com.personal.springlessons.model.dto.ItemDTO;
 import com.personal.springlessons.model.dto.OrderItemsDTO;
 import com.personal.springlessons.model.dto.response.KafkaMessageItemDTO;
+import com.personal.springlessons.model.entity.items.ItemsEntity;
 import com.personal.springlessons.model.lov.Channel;
 import com.personal.springlessons.model.lov.ItemStatus;
 import com.personal.springlessons.repository.items.IItemsRepository;
@@ -49,6 +53,9 @@ class ItemsListenerTest {
 
   @Autowired
   private KafkaTemplate<String, KafkaMessageItemDTO> kafkaTemplate;
+
+  @Autowired
+  private ItemsKafkaListener itemsKafkaListener;
 
   private static final int TOTAL = 5;
 
@@ -155,4 +162,39 @@ class ItemsListenerTest {
 
     assertThat(this.itemsRepository.count()).isZero();
   }
+
+  private static KafkaMessageItemDTO buildDeleteMessage(String idItem, String idOrderItems) {
+    KafkaMessageItemDTO message = new KafkaMessageItemDTO();
+    message.setId(idItem);
+    message.setIdOrderItems(idOrderItems);
+    message.setItemStatus(ItemStatus.DELETE);
+    return message;
+  }
+
+  @Test
+  void givenItemOfAnotherOrder_whenDelete_thenItemIsKeptUntilTheRightOrderIsGiven() {
+    OrderItemsDTO order = new OrderItemsDTO();
+    order.setItems(this.data);
+    OrderItemsDTO saved = this.itemsService.upload(order, Channel.NA);
+    await().atMost(10, TimeUnit.SECONDS).until(() -> this.itemsRepository.count() == TOTAL);
+    ItemsEntity item = this.itemsRepository.findAll().getFirst();
+    String idItem = item.getId().toString();
+
+    this.itemsKafkaListener.delete(buildDeleteMessage(idItem, UUID.randomUUID().toString()));
+
+    assertThat(this.itemsRepository.existsById(item.getId())).isTrue();
+
+    this.itemsKafkaListener.delete(buildDeleteMessage(idItem, saved.getId()));
+
+    assertThat(this.itemsRepository.existsById(item.getId())).isFalse();
+    assertThat(this.itemsRepository.count()).isEqualTo(TOTAL - 1);
+  }
+
+  @Test
+  void givenMessageWithoutIds_whenDelete_thenThrowInvalidUUIDException() {
+    KafkaMessageItemDTO message = buildDeleteMessage(null, null);
+
+    assertThrows(InvalidUUIDException.class, () -> this.itemsKafkaListener.delete(message));
+  }
+
 }

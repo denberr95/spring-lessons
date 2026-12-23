@@ -17,6 +17,8 @@ import org.jspecify.annotations.Nullable;
 
 public class ItemDTO {
 
+  @NotBlank(message = Constants.ERROR_MSG_NOT_BLANK, groups = OnDelete.class) @Pattern(regexp = Constants.S_REGEX_UUID, message = Constants.ERROR_MSG_UUID,
+      groups = OnDelete.class)
   private @Nullable String id;
 
   @NotNull(message = Constants.ERROR_MSG_NOT_BLANK) @Positive(message = Constants.ERROR_MSG_POSITIVE_VALUE) @DecimalMin(value = Constants.S_VAL_0_01, inclusive = true,

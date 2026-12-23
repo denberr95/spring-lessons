@@ -4,8 +4,11 @@ import java.util.List;
 import java.util.Objects;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.groups.Default;
 
 import com.personal.springlessons.util.Constants;
 
@@ -13,13 +16,15 @@ import org.jspecify.annotations.Nullable;
 
 public class OrderItemsDTO {
 
+  @NotBlank(message = Constants.ERROR_MSG_NOT_BLANK, groups = OnDelete.class) @Pattern(regexp = Constants.S_REGEX_UUID, message = Constants.ERROR_MSG_UUID,
+      groups = OnDelete.class)
   private @Nullable String id;
 
   private @Nullable Integer quantity;
 
   @Size(min = Constants.I_VAL_1, max = Constants.I_VAL_100,
-      message = Constants.ERROR_MSG_LIST_SIZE_VALIDATION)
-  @NotEmpty(message = Constants.ERROR_MSG_NOT_BLANK) @Valid private @Nullable List<ItemDTO> items;
+      message = Constants.ERROR_MSG_LIST_SIZE_VALIDATION, groups = {Default.class, OnDelete.class})
+  @NotEmpty(message = Constants.ERROR_MSG_NOT_BLANK, groups = {Default.class, OnDelete.class}) @Valid private @Nullable List<ItemDTO> items;
 
   public OrderItemsDTO() {
     // no-args constructor for Jackson deserialization

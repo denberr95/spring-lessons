@@ -44,6 +44,7 @@ public final class Constants {
   public static final String ERROR_MSG_POSITIVE_VALUE = "Must be a positive value";
   public static final String ERROR_MSG_MAX_VALUE = "Must be less than or equal to {value}";
   public static final String ERROR_MSG_BARCODE = "Must be a barcode of 8, 12, 13 or 14 digits";
+  public static final String ERROR_MSG_UUID = "Must be a UUID";
 
   // Int Values
   public static final int I_VAL_1 = 1;
@@ -68,6 +69,8 @@ public final class Constants {
   public static final String S_DOUBLE_QUOTE = "\"";
   public static final String S_REGEX_ANY_SPACE = "\\s+";
   public static final String S_REGEX_BARCODE = "^(\\d{8}|\\d{12}|\\d{13}|\\d{14})$";
+  public static final String S_REGEX_UUID =
+      "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
   public static final String S_CSV = "csv";
   public static final String S_ETAG = "ETag";
   public static final String S_X_TOTAL_RECORDS = "X-Total-Records";

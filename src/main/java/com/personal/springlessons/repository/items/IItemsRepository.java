@@ -14,6 +14,8 @@ public interface IItemsRepository extends JpaRepository<ItemsEntity, UUID> {
 
   Optional<ItemsEntity> findByBarcode(String barcode);
 
+  Optional<ItemsEntity> findByIdAndOrderItemsEntityId(UUID id, UUID orderItemsId);
+
   List<ItemsEntity> findByBarcodeIn(Collection<String> barcodes);
 
   Optional<List<ItemsEntity>> findByOrderItemsEntity(OrderItemsEntity orderItemsEntity);

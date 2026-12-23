@@ -1,11 +1,14 @@
 package com.personal.springlessons.controller.items;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -15,6 +18,7 @@ import com.personal.springlessons.model.entity.items.OrderItemsEntity;
 import com.personal.springlessons.model.lov.Channel;
 import com.personal.springlessons.repository.items.IItemsRepository;
 import com.personal.springlessons.repository.items.IOrderItemsRepository;
+import com.personal.springlessons.util.Constants;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -189,12 +193,11 @@ class ItemsRestControllerTest {
   @Test
   void givenInvalidAccessToken_whenDelete_thenReturnForbidden() {
     ItemDTO item = new ItemDTO();
-    item.setName("Forbidden Delete Item");
-    item.setBarcode("8000000009002");
-    item.setPrice(new BigDecimal("1.00"));
+    item.setId(UUID.randomUUID().toString());
 
     com.personal.springlessons.model.dto.OrderItemsDTO order =
         new com.personal.springlessons.model.dto.OrderItemsDTO();
+    order.setId(UUID.randomUUID().toString());
     order.setItems(List.of(item));
 
     this.restTestClient.method(org.springframework.http.HttpMethod.DELETE)
@@ -262,12 +265,10 @@ class ItemsRestControllerTest {
   @Test
   void givenItems_whenDelete_thenNoContent() {
     OrderItemsEntity orderEntity = this.orderItemsRepository.findAll().get(0);
+    // Only the ids are needed to delete an item.
     List<ItemDTO> items = this.itemsRepository.findAll().stream().map(entity -> {
       ItemDTO dto = new ItemDTO();
       dto.setId(entity.getId().toString());
-      dto.setName(entity.getName());
-      dto.setBarcode(entity.getBarcode());
-      dto.setPrice(entity.getPrice());
       return dto;
     }).toList();
 
@@ -280,6 +281,58 @@ class ItemsRestControllerTest {
         .uri(this.buildUrl("/items")).contentType(MediaType.APPLICATION_JSON)
         .headers(this.retrieveHttpHeaders(this.validToken)).body(order).exchange().expectStatus()
         .isNoContent();
+
+    await().atMost(10, TimeUnit.SECONDS).until(() -> this.itemsRepository.count() == 0);
+  }
+
+  @Test
+  void givenOrderWithoutId_whenDelete_thenBadRequest() {
+    ItemDTO item = new ItemDTO();
+    item.setId(this.itemsRepository.findAll().get(0).getId().toString());
+
+    com.personal.springlessons.model.dto.OrderItemsDTO order =
+        new com.personal.springlessons.model.dto.OrderItemsDTO();
+    order.setItems(List.of(item));
+
+    this.restTestClient.method(org.springframework.http.HttpMethod.DELETE)
+        .uri(this.buildUrl("/items")).contentType(MediaType.APPLICATION_JSON)
+        .headers(this.retrieveHttpHeaders(this.validToken)).body(order).exchange().expectStatus()
+        .isBadRequest().expectBody().jsonPath("$.additionalData.length()").isEqualTo(1)
+        .jsonPath("$.additionalData[0].field").isEqualTo("id")
+        .jsonPath("$.additionalData[0].message").isEqualTo(Constants.ERROR_MSG_NOT_BLANK);
+
+    assertEquals(TOTAL, this.itemsRepository.count());
+  }
+
+  @Test
+  void givenItemWithInvalidId_whenDelete_thenBadRequest() {
+    ItemDTO item = new ItemDTO();
+    item.setId("not-a-uuid");
+
+    com.personal.springlessons.model.dto.OrderItemsDTO order =
+        new com.personal.springlessons.model.dto.OrderItemsDTO();
+    order.setId(this.orderItemsRepository.findAll().get(0).getId().toString());
+    order.setItems(List.of(item));
+
+    this.restTestClient.method(org.springframework.http.HttpMethod.DELETE)
+        .uri(this.buildUrl("/items")).contentType(MediaType.APPLICATION_JSON)
+        .headers(this.retrieveHttpHeaders(this.validToken)).body(order).exchange().expectStatus()
+        .isBadRequest().expectBody().jsonPath("$.additionalData.length()").isEqualTo(1)
+        .jsonPath("$.additionalData[0].field").isEqualTo("items[0].id")
+        .jsonPath("$.additionalData[0].message").isEqualTo(Constants.ERROR_MSG_UUID);
+  }
+
+  @Test
+  void givenItemWithoutId_whenDelete_thenBadRequest() {
+    com.personal.springlessons.model.dto.OrderItemsDTO order =
+        new com.personal.springlessons.model.dto.OrderItemsDTO();
+    order.setId(this.orderItemsRepository.findAll().get(0).getId().toString());
+    order.setItems(List.of(new ItemDTO()));
+
+    this.restTestClient.method(org.springframework.http.HttpMethod.DELETE)
+        .uri(this.buildUrl("/items")).contentType(MediaType.APPLICATION_JSON)
+        .headers(this.retrieveHttpHeaders(this.validToken)).body(order).exchange().expectStatus()
+        .isBadRequest().expectBody().jsonPath("$.additionalData[0].field").isEqualTo("items[0].id");
   }
 
   @Test
