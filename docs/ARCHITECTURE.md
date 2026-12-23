@@ -168,6 +168,15 @@ Client ──── Bearer JWT ────► Spring Security Filter Chain
 | `client-id-items-writer` | | | | | X | |
 | `client-id-items-reader` | | | | | | X |
 
+### Unauthorized and forbidden responses
+
+`CustomAuthenticationEntryPoint` (401) and `CustomAccessDeniedHandler` (403) write the response themselves:
+
+- the status and the `WWW-Authenticate` header of RFC 6750 come from the Spring Security bearer token handlers. The header carries `error="invalid_token"` for a rejected token, `error="insufficient_scope"` for a missing scope, and `resource_metadata`, the URL of the `/.well-known/oauth-protected-resource` document;
+- the JSON body has the format of the other errors: `timestamp`, `category` and `message`.
+
+They do not call `response.sendError`, which forwards the request to the error page: for a multipart request, such as `POST /books/upload`, the error page cannot read the body again and the client received 500 instead of 401.
+
 ### Browser token requests
 
 Swagger UI and Scalar request the token from the browser, on the application origin `http://localhost:8888`. Keycloak answers a cross-origin token request only if its origin is in the client's *Web Origins*, otherwise it returns `403 Invalid origin`. For this reason the six `client-id-books-*` and `client-id-items-*` clients list `http://localhost:8888` in *Web Origins*, besides `/*` (the Keycloak origin).

@@ -27,9 +27,7 @@ I codici non cambiano quando un punto viene risolto e tolto, quindi nella numera
 | ID | Problema | Impatto | Lavoro |
 | --- | --- | --- | --- |
 | [M1](#m1-laudit-si-fida-dellheader-x-forwarded-for) | L'audit si fida dell'header `X-Forwarded-For` | IP falsificabili; un header lungo blocca tutte le scritture sui libri | Piccolo |
-| [M9](#m9-gli-upload-multipart-senza-un-token-valido-rispondono-500) | Gli upload multipart senza un token valido rispondono 500 | HTTP 500, o connessione chiusa, invece di 401 | Piccolo |
 | [L13](#l13-un-handler-generico-delle-eccezioni-trasformerebbe-i-403-in-500) | Un handler generico delle eccezioni trasformerebbe i 403 in 500 | Rifiuti di autorizzazione restituiti come errori interni | Piccolo |
-| [L15](#l15-lo-skill-dei-commit-propone-uno-scope-che-lhook-rifiuta) | Lo skill dei commit propone uno scope che l'hook rifiuta | Commit con scope `event` rifiutati dall'hook | Piccolo |
 
 ---
 
@@ -67,34 +65,6 @@ private String resolveIpAddress(HttpServletRequest request) {
 
 **Verifica.** `POST /books` con un `X-Forwarded-For` di 100 caratteri risponde 201, e lo storico SOAP mostra `127.0.0.1`.
 
-### M9. Gli upload multipart senza un token valido rispondono 500
-
-**Dove:** [CustomAuthenticationEntryPoint.java:18](../src/main/java/com/personal/springlessons/component/access/CustomAuthenticationEntryPoint.java#L18), [CustomAccessDeniedHandler.java:19](../src/main/java/com/personal/springlessons/component/access/CustomAccessDeniedHandler.java#L19)
-
-**Problema.** `POST /books/upload` con un token scaduto o non valido risponde 500 con una pagina HTML di Jetty; senza token il server chiude la connessione senza rispondere. Le richieste JSON con lo stesso token rispondono 401. Riprodotto il 23/12/2026 con dei test temporanei.
-
-- `CustomAuthenticationEntryPoint` risponde con `response.sendError(401, ...)`, che fa partire un dispatch `ERROR` verso `/spring-app/error`.
-- In quel dispatch il `DispatcherServlet` prova a leggere di nuovo il corpo multipart, che non è più disponibile, e fallisce con `MultipartException: Failed to parse multipart servlet request` (`EOFException: unexpected EOF in PREAMBLE`).
-- `CustomAccessDeniedHandler` usa anche lui `sendError`. Oggi il 403 dell'upload funziona perché arriva da `@PreAuthorize`, dopo che il corpo è già stato letto; un rifiuto nei filtri avrebbe lo stesso problema.
-
-**Soluzione.** Scrivere la risposta senza `sendError`, così non parte il dispatch `ERROR`:
-
-```java
-private final AuthenticationEntryPoint delegate = new BearerTokenAuthenticationEntryPoint();
-
-@Override
-public void commence(HttpServletRequest request, HttpServletResponse response,
-    AuthenticationException authException) throws IOException, ServletException {
-  this.delegate.commence(request, response, authException);
-}
-```
-
-- `BearerTokenAuthenticationEntryPoint` di Spring Security imposta 401 e l'header `WWW-Authenticate` della RFC 6750, senza corpo.
-- Il corpo JSON generato oggi da `/error` sparisce. I test REST controllano solo lo status; [CustomAuthenticationEntryPointTest.java](../src/test/java/com/personal/springlessons/component/access/CustomAuthenticationEntryPointTest.java) va adattato.
-- In `CustomAccessDeniedHandler` usare allo stesso modo `BearerTokenAccessDeniedHandler`, oppure `response.setStatus(403)`.
-
-**Verifica.** Un upload multipart senza token e uno con un token non valido rispondono 401; i test che si aspettano 401 e 403 passano ancora.
-
 ---
 
 ## Bassa priorità
@@ -118,19 +88,6 @@ Spring sceglie l'handler più specifico, e quando un handler rilancia la stessa 
 
 **Verifica.** Con un handler generico aggiunto, i test che si aspettano 403 passano ancora e il corpo della risposta non cambia.
 
-### L15. Lo skill dei commit propone uno scope che l'hook rifiuta
-
-**Dove:** [SKILL.md:20](../.claude/skills/commit-conventional/SKILL.md#L20), [SKILL.md:41](../.claude/skills/commit-conventional/SKILL.md#L41), [.pre-commit-config.yaml:15](../.pre-commit-config.yaml#L15)
-
-**Problema.** Lo skill `/commit-conventional` elenca `event` tra gli scope accettati dall'hook, per listener e publisher, ma `conventional-pre-commit` accetta solo `api`, `setup`, `docs`, `tests`, `deploy`, `script`, `report`, `database` e `code`. Un commit con scope `event` viene rifiutato con "Expected value for scope". Trovato il 23/12/2026 durante il commit di M4.
-
-**Soluzione.** Allineare le due liste:
-
-- aggiungere `event` a `--scopes` in `.pre-commit-config.yaml`, se lo scope serve;
-- oppure toglierlo dallo skill e indicare `code` per listener e publisher.
-
-**Verifica.** `pre-commit run conventional-pre-commit --hook-stage commit-msg --commit-msg-filename <file>`, con ogni scope elencato dallo skill, risponde `Passed`.
-
 ---
 
 ## Build
@@ -141,7 +98,7 @@ Nessun punto aperto.
 
 ## Ordine consigliato
 
-1. M9 e M1: correzioni piccole; M9 elimina degli HTTP 500.
-2. I punti L rimasti.
+1. M1: correzione piccola.
+2. L13.
 
 Ogni correzione va accompagnata dal test indicato nella sua verifica.
