@@ -201,7 +201,41 @@ class BooksRestControllerTest {
     builder.part("file", this.validFileContent);
     this.restTestClient.post().uri(this.uploadUrl)
         .headers(this.retrieveHttpHeaders(this.invalidToken)).body(builder.build()).exchange()
-        .expectStatus().isForbidden();
+        .expectStatus().isForbidden().expectHeader()
+        .valueMatches(HttpHeaders.WWW_AUTHENTICATE, "^Bearer.*").expectBody().jsonPath("$.category")
+        .isEqualTo("Books").jsonPath("$.message")
+        .isEqualTo("Access Denied: Invalid grant permission to access to this resource: "
+            + this.uploadUrl);
+  }
+
+  @Test
+  void givenWithoutAccessToken_whenUpload_thenReturnUnauthorized() {
+    org.springframework.http.client.MultipartBodyBuilder builder =
+        new org.springframework.http.client.MultipartBodyBuilder();
+    builder.part("file", this.validFileContent);
+
+    this.restTestClient.post().uri(this.uploadUrl).headers(this.retrieveHttpHeaders(null))
+        .body(builder.build()).exchange().expectStatus().isUnauthorized().expectHeader()
+        .valueMatches(HttpHeaders.WWW_AUTHENTICATE, "^Bearer.*").expectBody().jsonPath("$.category")
+        .isEqualTo("Books").jsonPath("$.message")
+        .isEqualTo("Unauthorized: Authentication token was either missing or invalid.");
+
+    assertEquals(TOTAL, this.bookService.getAll().getBookDTOs().size());
+  }
+
+  @Test
+  void givenMalformedAccessToken_whenUpload_thenReturnUnauthorized() {
+    org.springframework.http.client.MultipartBodyBuilder builder =
+        new org.springframework.http.client.MultipartBodyBuilder();
+    builder.part("file", this.validFileContent);
+
+    this.restTestClient.post().uri(this.uploadUrl)
+        .headers(this.retrieveHttpHeaders("malformed-token")).body(builder.build()).exchange()
+        .expectStatus().isUnauthorized().expectHeader()
+        .valueMatches(HttpHeaders.WWW_AUTHENTICATE, "^Bearer error=\"invalid_token\".*")
+        .expectBody().jsonPath("$.category").isEqualTo("Books");
+
+    assertEquals(TOTAL, this.bookService.getAll().getBookDTOs().size());
   }
 
   @Test
