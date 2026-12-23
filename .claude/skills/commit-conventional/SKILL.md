@@ -33,9 +33,9 @@ The message MUST follow this exact format:
      - `database`: Flyway migrations, JPA entities, schema, SQL files
      - `docs`: `.md` files, project documentation
      - `tests`: test files under `src/test/`
-     - `setup`: `pom.xml`, `settings.xml`, `.pre-commit-config.yaml`, `.vscode/`
+     - `setup`: `pom.xml`, `settings.xml`, `.pre-commit-config.yaml`, `.gitattributes`, `.vscode/`
      - `deploy`: `collections/compose-*.yaml`, `Containerfile`, `Dockerfile`
-     - `script`: shell or batch scripts (e.g. `entrypoint.sh`)
+     - `script`: shell and PowerShell scripts (e.g. `entrypoint.sh`, `dev.sh`, `dev.ps1`, `scripts/`)
      - `report`: observability configuration (Prometheus, Grafana, Loki, OTEL)
      - `ci`: CI/CD pipeline files
      - `event`: event handling, listeners, publishers

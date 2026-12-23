@@ -181,7 +181,7 @@ They do not call `response.sendError`, which forwards the request to the error p
 
 Swagger UI and Scalar request the token from the browser, on the application origin `http://localhost:8888`. Keycloak answers a cross-origin token request only if its origin is in the client's *Web Origins*, otherwise it returns `403 Invalid origin`. For this reason the six `client-id-books-*` and `client-id-items-*` clients list `http://localhost:8888` in *Web Origins*, besides `/*` (the Keycloak origin).
 
-To serve the application from another origin, add that origin to the *Web Origins* of the six clients in the Keycloak console, then run the `stop-podman-env` task: it exports the realm to `collections/keycloak/export/` before removing the volumes. Do not change `master-realm.json` by hand while the `keycloak-data` volume exists: Keycloak imports the file only when the realm is not in the volume yet, and `stop-podman-env` overwrites the file with the realm from the volume.
+To serve the application from another origin, add that origin to the *Web Origins* of the six clients in the Keycloak console, then run `./dev.sh infra export` (`.\dev.ps1 infra export` on Windows) to write the realm to `collections/keycloak/export/`. `./dev.sh infra down` exports it too, before removing the volumes. Do not change `master-realm.json` by hand while the `keycloak-data` volume exists: Keycloak imports the file only when the realm is not in the volume yet, and the export overwrites the file with the realm from the volume.
 
 ---
 

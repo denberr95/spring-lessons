@@ -32,44 +32,42 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
+The development commands are in two equivalent entry points: `./dev.sh` (Bash, Linux and macOS) and `.\dev.ps1` (PowerShell, Windows). Each command runs a script under `scripts/`. Run `./dev.sh help` for the list; see [Development Scripts](../docs/SETUP.md#development-scripts).
+
+The application reads `collections/.env` by itself (`spring.config.import` in `application.properties`), so no environment variable or Spring profile is needed to run it or to test it from the project root.
+
 ### Application
 
-- **Maven Clean:** `mvn clean --file pom.xml --settings settings.xml`
-- **Run (macOS/Linux):** `mvn spring-boot:run --file pom.xml --settings settings.xml -Dspring-boot.run.profiles=default,linux`
-- **Run (Windows):** `mvn spring-boot:run --file pom.xml --settings settings.xml -Dspring-boot.run.profiles=default,windows`
-- **Build JAR (skip tests):** `mvn package --file pom.xml --settings settings.xml -DskipTests=true`
-- **Build JAR:** `mvn package --file pom.xml --settings settings.xml` (Infrastructure must be running before executing integration tests)
+- **Run:** `./dev.sh run` (`mvn spring-boot:run --file pom.xml --settings settings.xml`)
+- **Run with the debugger on port 5005:** `./dev.sh debug [port]`
+- **Build JAR (skip tests):** `./dev.sh build --skip-tests` (`mvn clean package --file pom.xml --settings settings.xml -DskipTests=true`)
+- **Build JAR:** `./dev.sh build` (Infrastructure must be running before executing integration tests)
+- **Remove bin/, logs/ and target/:** `./dev.sh clean`
 
 ### Testing
 
-- **Load env vars (required before running tests):** `set -a && . collections/.env && set +a`
-- **Run all tests:** `mvn test --file pom.xml --settings settings.xml`
-- **Run a single test class:** `mvn test --file pom.xml --settings settings.xml -Dtest=<TestClassName>`
-- **Generate test coverage report:** `mvn verify --file pom.xml --settings settings.xml`
+- **Run all tests:** `./dev.sh test` (`mvn test --file pom.xml --settings settings.xml`)
+- **Run a single test class:** `./dev.sh test -Dtest=<TestClassName>`
+- **Generate test coverage report:** `./dev.sh verify` (`mvn clean verify --file pom.xml --settings settings.xml`)
 
 ## Precommit
 
-- **Install hooks:** `pre-commit install` (installs both the `pre-commit` and the `commit-msg` hooks)
-- **Autoupdate:** `pre-commit autoupdate`
-- **Run All Hooks:** `pre-commit run --all-files`
+- **Install hooks:** `./dev.sh hooks install` (installs both the `pre-commit` and the `commit-msg` hooks)
+- **Autoupdate:** `./dev.sh hooks update`
+- **Run All Hooks:** `./dev.sh hooks run`
 
 ### Code Quality
 
-- **Apply Google Java code formatting:** `mvn spotless:apply --file pom.xml --settings settings.xml`
+- **Apply Google Java code formatting:** `./dev.sh format` (`mvn spotless:apply --file pom.xml --settings settings.xml`)
 
 ### Local Infrastructure
 
-- **Prerequisite:** `podman compose` must run with the podman-compose provider, never docker-compose. Check with `podman compose version`; see [Use podman-compose as the compose provider](../docs/SETUP.md#use-podman-compose-as-the-compose-provider).
-- **Start:** `podman compose --project spring-lessons --env-file ./collections/.env --file ./collections/compose-env.yaml up --force-recreate --remove-orphans --detach`
-- **Stop:** `podman compose --project spring-lessons --file ./collections/compose-env.yaml down`
-- **Cleanup Containers**: `podman container rm --all --force`
-- **Cleanup Images**: `podman image rm --all --force`
-- **Cleanup Volumes**: `podman volume rm --all --force`
-- **System Prune**: `podman system prune --force --all --volumes`
-
-### Specific Container Service
-
-- **Export Keycloack Local Configuration:** `podman compose --project spring-lessons --env-file ./collections/.env --file ./collections/compose-keycloak-export.yaml up --abort-on-container-exit --remove-orphans`
+- **Prerequisite:** `podman compose` must run with the podman-compose provider, never docker-compose. Check with `podman compose version`; see [Use podman-compose as the compose provider](../docs/SETUP.md#use-podman-compose-as-the-compose-provider). The scripts check it before every compose command.
+- **Start and wait for the health checks:** `./dev.sh infra up`
+- **Stop and keep the data:** `./dev.sh infra stop`
+- **Remove containers, network and volumes of the project:** `./dev.sh infra down` (exports the Keycloak realm first; add `--skip-export` to skip it). It never touches containers, images or volumes of other projects.
+- **Export the Keycloak realm:** `./dev.sh infra export`
+- **Start the application container too:** `./dev.sh app up` / `./dev.sh app stop`
 
 ---
 
@@ -88,10 +86,8 @@ Use matching skill files under `.claude/skills/`. Each skill encodes a repeatabl
 
 - **Code style:** Google Java Style enforced by Spotless. Run the [Apply Google Java code formatting](#code-quality) command before committing; the pre-commit hook will reject non-formatted code.
 - **Commits:** Conventional Commits format enforced by pre-commit. Use `/commit-conventional` skill to generate the commit message.
-- **Spring Profiles:** Use OS-specific profiles for local development and testing. Always combine with `default`. See [Run commands](#application).
-  - **MacOS/Linux:** `-Dspring-boot.run.profiles=default,linux`
-  - **Windows:** `-Dspring-boot.run.profiles=default,windows`
-  - **Container/CI:** `-Dspring-boot.run.profiles=runtime` (all config injected via env vars)
+- **Spring Profiles:** Local development and testing use the `default` profile only: no OS-specific profile exists. The local files go under `${java.io.tmpdir}/spring-lessons/fs` (`.../test/fs` for the tests).
+  - **Container/CI:** `-Dspring.profiles.active=runtime` (all config injected via env vars)
 - **Test coverage:** JaCoCo measures test coverage at build time. See [Generate test coverage report](#testing). The build fails in the `verify` phase if coverage drops below 95% of lines or 80% of branches (`default-check` execution of `jacoco-maven-plugin` in `pom.xml`) — do not disable, lower or bypass these thresholds. Report available at `target/site/jacoco/index.html`.
 - **Local infrastructure:** Podman Compose manages all required services (PostgreSQL, Kafka, Keycloak, observability stack). Infrastructure must be running before executing integration tests. See [Local Infrastructure commands](#local-infrastructure).
 - **Project layout — special folders:** The following directories have a specific role and must be used consistently:
@@ -99,3 +95,4 @@ Use matching skill files under `.claude/skills/`. Each skill encodes a repeatabl
   - **`logs/`**: Stores application logs generated during local testing. Never commit its contents.
   - **`docs/`**: Contains project documentation. Must be updated whenever a new feature is developed.
   - **`collections/`**: Contains Podman Compose files, `.env` files, and the configuration of the local services. Required for local infrastructure.
+  - **`scripts/`**: Contains the scripts that `dev.sh` and `dev.ps1` run, plus their shared helpers in `scripts/lib/`. Every operation has a Bash version (`.sh`, Bash 3.2, LF) and a PowerShell version (`.ps1`, PowerShell 5.1 and 7+, CRLF) with the same arguments, messages and exit codes: change both together.

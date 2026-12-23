@@ -3,7 +3,8 @@
 - [Build Requirements](#build-requirements)
 - [Local Environment Requirements](#local-environment-requirements)
 - [Local Environment](#local-environment)
-- [VS Code Tasks Reference](#vs-code-tasks-reference)
+- [Development Scripts](#development-scripts)
+- [Run and Debug from an IDE](#run-and-debug-from-an-ide)
 
 ---
 
@@ -18,7 +19,7 @@ The Maven Enforcer Plugin checks both versions in the `validate` phase, so an ol
 
 ### Test coverage
 
-`mvn verify` fails if JaCoCo measures less than 95% of lines or 80% of branches covered. The integration tests need the local infrastructure running, so start it before building. The report is written to `target/site/jacoco/index.html`.
+`./dev.sh verify` (`mvn clean verify`) fails if JaCoCo measures less than 95% of lines or 80% of branches covered. The integration tests need the local infrastructure running, so start it before building. The report is written to `target/site/jacoco/index.html`.
 
 ## Local Environment Requirements
 
@@ -28,6 +29,7 @@ The Maven Enforcer Plugin checks both versions in the `validate` phase, so an ol
 | podman-compose | Provider that runs the `podman compose` commands |
 | pre-commit | Git hooks: formatting, linting and Conventional Commits messages |
 | Node.js | The markdownlint pre-commit hook |
+| Bash 3.2 or later (Linux, macOS), Windows PowerShell 5.1 or PowerShell 7 (Windows) | The [development scripts](#development-scripts) |
 
 This setup was verified with Podman 6.2.0, podman-compose 1.6.0, pre-commit 4.3.0 and Node.js 26.
 
@@ -42,13 +44,16 @@ This setup was verified with Podman 6.2.0, podman-compose 1.6.0, pre-commit 4.3.
   pipx ensurepath
   ```
 
+- **PowerShell (Windows only):** Windows PowerShell 5.1 comes with Windows, and PowerShell 7 works as well. If the execution policy blocks local scripts, allow them once for your user with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or run a single command with `powershell -ExecutionPolicy Bypass -File .\dev.ps1 help`.
 - **Node.js:** use the installer from <https://nodejs.org> or a version manager such as nvm. The pre-commit configuration sets `node: system` in `default_language_version`, so the markdownlint hook runs with the `node` found on the `PATH` instead of downloading its own copy.
 
 Then install the Git hooks from the repository root. The configuration sets `default_install_hook_types`, so this installs both the `pre-commit` hook and the `commit-msg` hook that checks commit messages:
 
 ```bash
-pre-commit install
+./dev.sh hooks install
 ```
+
+On Windows run `.\dev.ps1 hooks install`. Both run `pre-commit install`.
 
 ### Use podman-compose as the compose provider
 
@@ -61,9 +66,9 @@ Set the provider in your user `containers.conf`, which is `~/.config/containers/
 compose_providers = ["podman-compose"]
 ```
 
-The setting applies to the terminal, the VS Code tasks and the pre-commit hooks. As an alternative, export `PODMAN_COMPOSE_PROVIDER=podman-compose`, which applies only to the shells and applications that inherit the variable.
+The setting applies to the terminal, the development scripts, the IDEs and the pre-commit hooks. As an alternative, export `PODMAN_COMPOSE_PROVIDER=podman-compose`, which applies only to the shells and applications that inherit the variable.
 
-To check the provider, run `podman compose version`: the first line of the output names it, as in `Executing external compose provider ".../podman-compose"`.
+To check the provider, run `podman compose version`: the first line of the output names it, as in `Executing external compose provider ".../podman-compose"`. The development scripts run the same check before every compose command, and stop with a link to this section when the provider is not podman-compose.
 
 ## Local Environment
 
@@ -84,51 +89,86 @@ To check the provider, run `podman compose version`: the first line of the outpu
 | Database | <jdbc:postgresql://localhost:5432/spring> |
 | Kafka broker | <localhost:29092> |
 
-## VS Code Tasks Reference
+## Development Scripts
 
-Tasks are defined in `.vscode/tasks.json`.
+The repository has one entry point for each operating system, with the same commands, arguments, messages and exit codes:
 
-### Lifecycle tasks
+- `./dev.sh` on Linux and macOS, for Bash 3.2 or later;
+- `.\dev.ps1` on Windows, for Windows PowerShell 5.1 or PowerShell 7.
 
-| Task | Description |
+Each command runs a script under `scripts/`, which you can also run directly: for example `./dev.sh infra up` runs `scripts/infra.sh up`. The scripts work from any folder, because they move to the project root first. They print each command before running it and stop at the first command that fails, with its exit code. Exit code `2` means wrong arguments. Run `./dev.sh help` for the list of commands and `./dev.sh <command> help` for the details of one.
+
+A typical session:
+
+```bash
+./dev.sh infra up     # start the local infrastructure and wait for the health checks
+./dev.sh debug        # run the application with the debugger on port 5005
+./dev.sh infra down   # export the Keycloak realm, then remove containers, network and volumes
+```
+
+### Local infrastructure commands
+
+| Command | Description |
 | --- | --- |
-| `start-podman-env` | Clean up, start containers, compile sources |
-| `stop-podman-env` | Stop containers, remove volumes, export Keycloak realm |
-| `test-application` | Full test cycle (clean env → start → package + test) |
-| `cleanup-env` | Full Podman cleanup (containers, images, volumes, system prune) |
+| `infra up` | Start the containers of `compose-env.yaml` and wait, for 5 minutes at most, until `springdb`, `kafka` and `keycloak` are healthy |
+| `infra stop` | Stop the containers and keep them with their data |
+| `infra down [--skip-export]` | Export the Keycloak realm, then remove the containers, the network and the volumes of the project. With `--skip-export` there is no export |
+| `infra export` | Export the Keycloak realm to `collections/keycloak/export/`. Keycloak stops during the export and starts again afterwards |
+| `infra status` | List the containers of the project |
 
-### Build tasks
+The scripts remove only the containers, the network and the volumes of the `spring-lessons` Compose project: the containers, images and volumes of other projects stay untouched.
 
-| Task | Description/Command |
+### Application commands
+
+| Command | Description |
 | --- | --- |
-| `compile-source-code` | `mvn clean compile` |
-| `mvn-clean` | `mvn clean` |
-| `mvn-compile` | `mvn compile` |
-| `mvn-package` | `mvn package` (with tests) |
-| `mvn-package-skip-tests` | `mvn package -DskipTests=true` |
-| `mvn-test` | `mvn test` |
-| `mvn-spotless-apply` | Apply Google Java code formatting |
-| `podman-build-image` | Build the container image |
+| `run` | Run the application from the sources (`mvn spring-boot:run`) |
+| `debug [port]` | Run the application with the debugger listening on `localhost:5005`, or on the given port |
+| `test [maven arguments]` | Run the tests (`mvn test`). The arguments go to Maven, for example `-Dtest=BooksRestControllerTest` |
+| `verify [maven arguments]` | Clean build with every test and the coverage check (`mvn clean verify`) |
+| `build [--skip-tests]` | Clean build of `bin/app.jar`, with or without the tests |
+| `image` | Package the JAR without the tests and build the `spring-lessons:latest` image, with the JRE tag of `IMAGE_JRE` in `collections/.env` |
+| `app up` | Package the JAR without the tests, rebuild the application image and start it together with the infrastructure |
+| `app stop` | Stop the application container and the infrastructure |
 
-### Container tasks
+`run`, `debug`, `test`, `verify` and `build` print a warning when no container of the project is running, because the application and the integration tests need the infrastructure.
 
-| Task | Description |
+### Maintenance commands
+
+| Command | Description |
 | --- | --- |
-| `podman-compose-env-up` | Start environment services |
-| `podman-compose-env-stop` | Stop environment services |
-| `podman-compose-app-up` | Package the JAR, rebuild the app image and start environment + app container |
-| `podman-compose-app-stop` | Stop environment + app container |
+| `deps tree` | Write the dependency tree to `logs/maven-dependency-tree.log` |
+| `deps updates` | Write the available dependency updates to `logs/maven-dependency-updates.log` |
+| `deps plugins` | Write the available plugin updates to `logs/maven-plugin-updates.log` |
+| `format` | Apply the Google Java Style with Spotless (`mvn spotless:apply`) |
+| `hooks install` | Install the Git hooks (`pre-commit install`) |
+| `hooks run` | Run every hook on every file (`pre-commit run --all-files`) |
+| `hooks update` | Update the hook revisions (`pre-commit autoupdate`) |
+| `clean` | Remove `bin/`, `logs/` and `target/` |
 
-### Utility tasks
+### Differences between the Bash and PowerShell versions
 
-| Task | Description |
-| --- | --- |
-| `mvn-dependencies-tree` | Output dependency tree to `logs/maven-dependency-tree.log` |
-| `mvn-display-dependency-updates` | Output available dependency updates to `logs/` |
-| `mvn-display-plugin-updates` | Output available plugin updates to `logs/` |
-| `pre-commit-autoupdate` | Update pre-commit hook versions |
-| `pre-commit-run-all-files` | Run all pre-commit checks on every file |
-| `podman-compose-keycloak-export` | Export Keycloak realm configuration |
+- PowerShell splits an unquoted argument at the first dot after a dash, so quote the Maven properties that contain a dot: `.\dev.ps1 test '-Dsurefire.failIfNoSpecifiedTests=false'`. Bash needs no quotes.
+- The messages name the entry point of the system, `./dev.sh` or `.\dev.ps1`, and `clean` prints `rm -rf` or `Remove-Item`.
+- The `deps` reports are UTF-8 in both versions, with the line endings of the system.
+
+## Run and Debug from an IDE
+
+The application needs no IDE-specific setup, so any IDE that imports Maven projects, such as IntelliJ IDEA, Eclipse or VS Code, can run it, debug it and run its tests:
+
+- `application.properties` imports `collections/.env` (`spring.config.import=optional:file:./collections/.env[.properties]`), so the credentials of the local services need no environment variables. An environment variable with the same name still takes precedence over the file.
+- No Spring profile is needed: the `default` profile works on Linux, macOS and Windows. The application keeps its local files in `spring-lessons/fs` under the temporary folder of the system (`java.io.tmpdir`), and the tests in `spring-lessons/test/fs`.
+- The path of `collections/.env` is relative, so the working directory must be the project root. It is the default for the run configurations and the tests of the IDEs, and for the Maven commands.
+
+Start the local infrastructure with `./dev.sh infra up`, then choose one of these ways:
+
+1. **Run or debug from the IDE.** Run or debug the main class `com.personal.springlessons.SpringLessonsApplication`, or a test class. In VS Code use the *Run Spring Lessons* configuration of `.vscode/launch.json`.
+2. **Attach the IDE to the application.** Run `./dev.sh debug`, or `./dev.sh debug <port>`, then attach the debugger to `localhost:5005`:
+   - IntelliJ IDEA: a *Remote JVM Debug* run configuration;
+   - Eclipse: a *Remote Java Application* debug configuration;
+   - VS Code: the *Attach to Spring Lessons (port 5005)* configuration of `.vscode/launch.json`.
+
+The debugger listens on `localhost` only, so other machines cannot connect to it. When you finish, stop the infrastructure with `./dev.sh infra stop`, or remove it with `./dev.sh infra down`.
 
 ---
 
