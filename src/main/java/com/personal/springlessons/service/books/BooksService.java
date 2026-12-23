@@ -4,11 +4,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -51,6 +54,7 @@ import com.personal.springlessons.repository.books.IBooksRepository;
 import com.personal.springlessons.util.Constants;
 import com.personal.springlessons.util.Methods;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.history.Revisions;
 import org.springframework.stereotype.Service;
@@ -66,6 +70,7 @@ import io.micrometer.observation.annotation.Observed;
 @Service
 public class BooksService {
 
+  private static final String DUPLICATED_BOOK_FIELD = "name";
   private final AppPropertiesConfig appPropertiesConfig;
   private final Validator validator;
   private final IBooksRepository bookRepository;
@@ -229,6 +234,7 @@ public class BooksService {
 
     this.isPermittedFileType(filename);
 
+    List<BookDTO> booksDTO = new ArrayList<>();
     try (InputStreamReader inputStreamReader =
         new InputStreamReader(multipartFile.getInputStream(), StandardCharsets.UTF_8)) {
 
@@ -244,16 +250,19 @@ public class BooksService {
 
       Iterator<BookCsv> iterator = csvToBean.iterator();
       List<InvalidCsvDTO> invalidCsvDTO = new ArrayList<>();
-      List<BookDTO> booksDTO = new ArrayList<>();
 
       this.validateCsvContent(multipartFile, row, iterator, invalidCsvDTO, booksDTO);
-      this.persistCsvContent(channel, booksDTO);
 
     } catch (CSVContentValidationException e) {
       throw e;
     } catch (Exception e) {
+      // I/O and OpenCSV errors while reading the file
       throw new SpringLessonsApplicationException(e);
     }
+
+    // Outside the try: a database error, such as a book saved by a concurrent request after the
+    // validation, reaches BooksRestControllerAdvice instead of becoming a generic error.
+    this.persistCsvContent(channel, booksDTO);
   }
 
   @Transactional(readOnly = true)
@@ -342,6 +351,9 @@ public class BooksService {
         .lowCardinalityKeyValue(Constants.OPERATION, "validate");
     obs.start();
 
+    // First row of each book in the file, to report the rows that repeat it
+    Map<BookKey, Integer> rowsByBook = new HashMap<>();
+
     try {
       while (iterator.hasNext()) {
         row++;
@@ -350,19 +362,17 @@ public class BooksService {
         Set<ConstraintViolation<BookDTO>> violations = this.validator.validate(bookDTO);
 
         if (!violations.isEmpty()) {
-          InvalidCsvDTO csvRowInvalid = new InvalidCsvDTO();
-          csvRowInvalid.setRow(row);
           List<CsvRowValidationDTO> rowsValidation = new ArrayList<>(violations.size());
-
           for (ConstraintViolation<BookDTO> violation : violations) {
-            CsvRowValidationDTO rowValidation = new CsvRowValidationDTO();
-            rowValidation.setField(violation.getPropertyPath().toString());
-            rowValidation.setMessage(violation.getMessage());
-            rowValidation.setValue(violation.getInvalidValue());
-            rowsValidation.add(rowValidation);
+            rowsValidation.add(this.buildRowValidation(violation.getPropertyPath().toString(),
+                violation.getMessage(), violation.getInvalidValue()));
           }
-          csvRowInvalid.setValidations(rowsValidation);
-          invalidCsvDTO.add(csvRowInvalid);
+          invalidCsvDTO.add(this.buildInvalidRow(row, rowsValidation));
+        } else {
+          CsvRowValidationDTO duplicate = this.findDuplicatedBook(bookDTO, row, rowsByBook);
+          if (duplicate != null) {
+            invalidCsvDTO.add(this.buildInvalidRow(row, List.of(duplicate)));
+          }
         }
         booksDTO.add(bookDTO);
       }
@@ -384,6 +394,43 @@ public class BooksService {
     }
   }
 
+  /**
+   * Finds a book that repeats an earlier row of the file or that already exists, the same check
+   * that {@link #save} does on a single book.
+   */
+  private @Nullable CsvRowValidationDTO findDuplicatedBook(final BookDTO bookDTO, final int row,
+      final Map<BookKey, Integer> rowsByBook) {
+    BookKey key = new BookKey(bookDTO.name(), bookDTO.publicationDate(), bookDTO.numberOfPages());
+    Integer firstRow = rowsByBook.putIfAbsent(key, row);
+    if (firstRow != null) {
+      return this.buildRowValidation(DUPLICATED_BOOK_FIELD,
+          String.format(Constants.ERROR_MSG_DUPLICATED_BOOK_ROW, firstRow), bookDTO.name());
+    }
+    if (this.bookRepository.existsByNameAndPublicationDateAndNumberOfPages(bookDTO.name(),
+        bookDTO.publicationDate(), bookDTO.numberOfPages())) {
+      return this.buildRowValidation(DUPLICATED_BOOK_FIELD, Constants.ERROR_MSG_DUPLICATED_BOOK,
+          bookDTO.name());
+    }
+    return null;
+  }
+
+  private CsvRowValidationDTO buildRowValidation(final String field, final String message,
+      final @Nullable Object value) {
+    CsvRowValidationDTO rowValidation = new CsvRowValidationDTO();
+    rowValidation.setField(field);
+    rowValidation.setMessage(message);
+    rowValidation.setValue(value);
+    return rowValidation;
+  }
+
+  private InvalidCsvDTO buildInvalidRow(final int row,
+      final List<CsvRowValidationDTO> validations) {
+    InvalidCsvDTO invalidRow = new InvalidCsvDTO();
+    invalidRow.setRow(row);
+    invalidRow.setValidations(validations);
+    return invalidRow;
+  }
+
   private void isPermittedFileType(final String fileName) {
     Observation.createNotStarted("books.csv.filetype", this.observationRegistry)
         .contextualName("validate-file-type")
@@ -403,4 +450,6 @@ public class BooksService {
   private ResultType resolveHistoryResult(List<BookRevisionType> revisionsDTO) {
     return revisionsDTO.isEmpty() ? ResultType.KO : ResultType.OK;
   }
+
+  private record BookKey(String name, LocalDate publicationDate, Integer numberOfPages) {}
 }

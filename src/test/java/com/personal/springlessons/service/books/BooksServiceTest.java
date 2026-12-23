@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import com.personal.springlessons.exception.InvalidUUIDException;
@@ -19,6 +20,7 @@ import com.personal.springlessons.exception.books.DuplicatedBookException;
 import com.personal.springlessons.exception.books.InvalidFileTypeException;
 import com.personal.springlessons.model.dto.BookDTO;
 import com.personal.springlessons.model.dto.DownloadFileDTO;
+import com.personal.springlessons.model.dto.InvalidCsvDTO;
 import com.personal.springlessons.model.dto.platformhistory.GetBookHistoryRequest;
 import com.personal.springlessons.model.dto.platformhistory.GetBookHistoryResponse;
 import com.personal.springlessons.model.dto.platformhistory.ResultType;
@@ -26,6 +28,7 @@ import com.personal.springlessons.model.dto.wrapper.BooksWrapperDTO;
 import com.personal.springlessons.model.lov.Channel;
 import com.personal.springlessons.model.lov.Genre;
 import com.personal.springlessons.repository.books.IBooksRepository;
+import com.personal.springlessons.util.Constants;
 import com.personal.springlessons.util.Methods;
 
 import org.junit.jupiter.api.AfterEach;
@@ -207,6 +210,56 @@ class BooksServiceTest {
 
     assertThrows(CSVContentValidationException.class,
         () -> this.booksService.upload(Channel.NA, file));
+  }
+
+  private static MockMultipartFile buildCsv(String... rows) {
+    String csv = "'NAME';'NUMBER_OF_PAGES';'PUBLICATION_DATE';'GENRE'\n" + String.join("\n", rows);
+    return new MockMultipartFile("file", "test.csv", "text/csv",
+        csv.getBytes(StandardCharsets.UTF_8));
+  }
+
+  @Test
+  void givenCsvWithRepeatedBook_whenUpload_thenRejectTheFileAndSaveNothing() {
+    MockMultipartFile file = buildCsv("'Repeated Book';'10';'2024-01-01';'NOIR'",
+        "'Other Book';'20';'2024-01-01';'NOIR'", "'Repeated Book';'10';'2024-01-01';'FANTASY'");
+
+    CSVContentValidationException exception = assertThrows(CSVContentValidationException.class,
+        () -> this.booksService.upload(Channel.NA, file));
+
+    InvalidCsvDTO invalidRow = exception.getRows().getFirst();
+    assertEquals(1, exception.getRows().size());
+    assertEquals(3, invalidRow.getRow());
+    assertEquals(List.of(String.format(Constants.ERROR_MSG_DUPLICATED_BOOK_ROW, 1)),
+        invalidRow.getValidations().stream().map(v -> v.getMessage()).toList());
+    assertEquals(0, this.booksRepository.count());
+  }
+
+  @Test
+  void givenCsvWithExistingBook_whenUpload_thenRejectTheFileAndSaveNothing() {
+    this.booksService.save(this.createValidBookDTO("Existing Book"), Channel.NA);
+    MockMultipartFile file = buildCsv("'New Book';'10';'2024-01-01';'NOIR'",
+        "'Existing Book';'100';'2024-01-01';'NOIR'");
+
+    CSVContentValidationException exception = assertThrows(CSVContentValidationException.class,
+        () -> this.booksService.upload(Channel.NA, file));
+
+    InvalidCsvDTO invalidRow = exception.getRows().getFirst();
+    assertEquals(2, invalidRow.getRow());
+    assertEquals("name", invalidRow.getValidations().getFirst().getField());
+    assertEquals(Constants.ERROR_MSG_DUPLICATED_BOOK,
+        invalidRow.getValidations().getFirst().getMessage());
+    assertEquals(1, this.booksRepository.count());
+  }
+
+  @Test
+  void givenCsvWithSameNameButOtherPages_whenUpload_thenSaveEveryBook() {
+    this.booksService.save(this.createValidBookDTO("Same Name Book"), Channel.NA);
+    MockMultipartFile file = buildCsv("'Same Name Book';'101';'2024-01-01';'NOIR'",
+        "'Same Name Book';'102';'2024-01-01';'NOIR'");
+
+    assertDoesNotThrow(() -> this.booksService.upload(Channel.NA, file));
+
+    assertEquals(3, this.booksRepository.count());
   }
 
   @Test

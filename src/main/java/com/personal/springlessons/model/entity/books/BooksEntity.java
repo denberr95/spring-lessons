@@ -36,7 +36,7 @@ import org.jspecify.annotations.Nullable;
 @Table(name = BooksEntity.TABLE_NAME, schema = Constants.DB_SCHEMA_SPRING_APP,
     uniqueConstraints = {
         @UniqueConstraint(columnNames = {"name", "publication_date", "number_of_pages"},
-            name = "uk_books_name_pub_date_pages")})
+            name = Constants.DB_CONSTRAINT_UK_BOOKS)})
 public class BooksEntity {
 
   protected static final String TABLE_NAME = "books";

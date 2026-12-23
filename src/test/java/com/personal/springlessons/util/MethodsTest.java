@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -22,6 +23,7 @@ import java.util.stream.Stream;
 import com.personal.springlessons.exception.InvalidUUIDException;
 import com.personal.springlessons.model.lov.DomainCategory;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,6 +32,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.info.GitProperties;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
@@ -222,4 +225,36 @@ class MethodsTest {
     }
   }
 
+
+  private static DataIntegrityViolationException buildViolation(String constraintName) {
+    ConstraintViolationException violation =
+        new ConstraintViolationException("violation", new SQLException(), constraintName);
+    return new DataIntegrityViolationException("could not execute statement",
+        new IllegalStateException("wrapper", violation));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"uk_books_name_pub_date_pages", "UK_BOOKS_NAME_PUB_DATE_PAGES"})
+  void givenNestedConstraintViolation_whenIsConstraintViolation_thenTrue(String constraintName) {
+    assertThat(Methods.isConstraintViolation(buildViolation(constraintName),
+        "uk_books_name_pub_date_pages")).isTrue();
+  }
+
+  @Test
+  void givenOtherConstraintName_whenIsConstraintViolation_thenFalse() {
+    assertThat(Methods.isConstraintViolation(buildViolation("uk_items_barcode"),
+        "uk_books_name_pub_date_pages")).isFalse();
+  }
+
+  @Test
+  void givenConstraintViolationWithoutName_whenIsConstraintViolation_thenFalse() {
+    assertThat(Methods.isConstraintViolation(buildViolation(null), "uk_books_name_pub_date_pages"))
+        .isFalse();
+  }
+
+  @Test
+  void givenExceptionWithoutCause_whenIsConstraintViolation_thenFalse() {
+    assertThat(Methods.isConstraintViolation(new IllegalStateException("no cause"),
+        "uk_books_name_pub_date_pages")).isFalse();
+  }
 }

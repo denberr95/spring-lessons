@@ -30,6 +30,7 @@ public final class Constants {
   // Database schemas
   public static final String DB_SCHEMA_SPRING_APP = "SPRING_APP";
   public static final String DB_SCHEMA_HISTORY = "HISTORY";
+  public static final String DB_CONSTRAINT_UK_BOOKS = "uk_books_name_pub_date_pages";
 
   // Kafka Topics
   public static final String TOPIC_ITEMS = "topic-items";
@@ -54,6 +55,10 @@ public final class Constants {
   public static final String ERROR_MSG_MAX_VALUE = "Must be less than or equal to {value}";
   public static final String ERROR_MSG_BARCODE = "Must be a barcode of 8, 12, 13 or 14 digits";
   public static final String ERROR_MSG_UUID = "Must be a UUID";
+  public static final String ERROR_MSG_DUPLICATED_BOOK =
+      "A book with the same name, publication date and number of pages already exists";
+  public static final String ERROR_MSG_DUPLICATED_BOOK_ROW =
+      "Same name, publication date and number of pages as row %d";
 
   // Int Values
   public static final int I_VAL_1 = 1;

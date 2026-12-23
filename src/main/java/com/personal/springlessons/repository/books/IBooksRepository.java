@@ -14,4 +14,7 @@ public interface IBooksRepository
 
   Optional<BooksEntity> findByNameAndPublicationDateAndNumberOfPages(String name,
       LocalDate publicationDate, Integer numberOfPages);
+
+  boolean existsByNameAndPublicationDateAndNumberOfPages(String name, LocalDate publicationDate,
+      Integer numberOfPages);
 }

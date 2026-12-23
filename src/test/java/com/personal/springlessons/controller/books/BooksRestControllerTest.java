@@ -17,6 +17,7 @@ import com.personal.springlessons.model.dto.wrapper.BooksWrapperDTO;
 import com.personal.springlessons.model.lov.Channel;
 import com.personal.springlessons.model.lov.Genre;
 import com.personal.springlessons.service.books.BooksService;
+import com.personal.springlessons.util.Constants;
 import com.personal.springlessons.util.Methods;
 
 import org.junit.jupiter.api.AfterEach;
@@ -71,6 +72,9 @@ class BooksRestControllerTest {
 
   @Value("classpath:books/invalid-file-content.csv")
   private Resource invalidFileContent;
+
+  @Value("classpath:books/duplicated-file-content.csv")
+  private Resource duplicatedFileContent;
 
   @Value("classpath:books/invalid-file-type.txt")
   private Resource invalidFileType;
@@ -458,5 +462,22 @@ class BooksRestControllerTest {
     this.restTestClient.post().uri(this.uploadUrl)
         .headers(this.retrieveHttpHeaders(this.validToken)).body(builder.build()).exchange()
         .expectStatus().isBadRequest();
+  }
+
+  @Test
+  void givenCsvWithRepeatedRows_whenUpload_thenReturnInvalidCSVContentAndSaveNothing() {
+    org.springframework.http.client.MultipartBodyBuilder builder =
+        new org.springframework.http.client.MultipartBodyBuilder();
+    builder.part("file", this.duplicatedFileContent);
+
+    this.restTestClient.post().uri(this.uploadUrl)
+        .headers(this.retrieveHttpHeaders(this.validToken)).body(builder.build()).exchange()
+        .expectStatus().isBadRequest().expectBody().jsonPath("$.additionalData.rows.length()")
+        .isEqualTo(1).jsonPath("$.additionalData.rows[0].row").isEqualTo(2)
+        .jsonPath("$.additionalData.rows[0].validations[0].field").isEqualTo("name")
+        .jsonPath("$.additionalData.rows[0].validations[0].message")
+        .isEqualTo(String.format(Constants.ERROR_MSG_DUPLICATED_BOOK_ROW, 1));
+
+    assertEquals(TOTAL, this.bookService.getAll().getBookDTOs().size());
   }
 }
