@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -32,11 +33,15 @@ import com.personal.springlessons.util.Methods;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.kafka.core.KafkaTemplate;
 
 @SpringBootTest
+@ExtendWith(OutputCaptureExtension.class)
 class ItemsListenerTest {
 
   @Autowired
@@ -197,4 +202,61 @@ class ItemsListenerTest {
     assertThrows(InvalidUUIDException.class, () -> this.itemsKafkaListener.delete(message));
   }
 
+  @Test
+  void givenUploadMessageWithInvalidOrderId_whenListenerReceivesIt_thenMoveItToTheDeadLetterTopic(
+      CapturedOutput output) {
+    KafkaMessageItemDTO message = new KafkaMessageItemDTO();
+    message.setBarcode("00000000");
+    message.setName("Listener-Dead-Letter-Item");
+    message.setPrice(new BigDecimal("1.00"));
+    message.setItemStatus(ItemStatus.UPLOAD);
+    message.setIdOrderItems("not-a-uuid");
+
+    this.kafkaTemplate.send(Methods.createKafkaMessage(message, Constants.TOPIC_ITEMS));
+
+    String expected = "Item message moved to dead-letter topic '" + Constants.TOPIC_ITEMS
+        + Constants.TOPIC_SUFFIX_UPLOAD_DLT + "' after '" + InvalidUUIDException.class.getName();
+    await().atMost(30, TimeUnit.SECONDS).until(() -> output.getAll().contains(expected));
+    assertThat(this.itemsRepository.findByBarcode("00000000")).isEmpty();
+  }
+
+  @Test
+  void givenUploadMessageOfMissingOrder_whenListenerReceivesIt_thenRetryItThenMoveItToDeadLetter(
+      CapturedOutput output) {
+    String missingOrderId = UUID.randomUUID().toString();
+    KafkaMessageItemDTO message = new KafkaMessageItemDTO();
+    message.setBarcode("00000001");
+    message.setName("Listener-Retry-Item");
+    message.setPrice(new BigDecimal("1.00"));
+    message.setItemStatus(ItemStatus.UPLOAD);
+    message.setIdOrderItems(missingOrderId);
+
+    this.kafkaTemplate.send(Methods.createKafkaMessage(message, Constants.TOPIC_ITEMS));
+
+    String deadLetter = "Item message moved to dead-letter topic '" + Constants.TOPIC_ITEMS
+        + Constants.TOPIC_SUFFIX_UPLOAD_DLT + "'";
+    await().atMost(30, TimeUnit.SECONDS).until(() -> output.getAll().lines()
+        .anyMatch(line -> line.contains(deadLetter) && line.contains(missingOrderId)));
+    long attempts = output.getAll().lines()
+        .filter(line -> line.contains("Received item to upload") && line.contains(missingOrderId))
+        .count();
+    assertThat(attempts).isEqualTo(Long.parseLong(Constants.KAFKA_RETRY_ATTEMPTS));
+    assertThat(this.itemsRepository.findByBarcode("00000001")).isEmpty();
+  }
+
+  @Test
+  void givenDeadLetterHeaders_whenHandleDeadLetter_thenLogTheTopicAndTheException(
+      CapturedOutput output) {
+    KafkaMessageItemDTO message = buildDeleteMessage(null, null);
+    String topic = Constants.TOPIC_ITEMS + Constants.TOPIC_SUFFIX_DELETE_DLT;
+
+    this.itemsKafkaListener.handleDeadLetter(message, topic,
+        InvalidUUIDException.class.getName().getBytes(StandardCharsets.UTF_8));
+    this.itemsKafkaListener.handleDeadLetter(message, topic, null);
+
+    assertThat(output.getAll())
+        .contains("moved to dead-letter topic '" + topic + "' after '"
+            + InvalidUUIDException.class.getName() + "'")
+        .contains("moved to dead-letter topic '" + topic + "' after 'unknown'");
+  }
 }

@@ -33,6 +33,15 @@ public final class Constants {
 
   // Kafka Topics
   public static final String TOPIC_ITEMS = "topic-items";
+  // Both listeners read TOPIC_ITEMS: distinct suffixes give each one its own retry and
+  // dead-letter topics.
+  public static final String TOPIC_SUFFIX_UPLOAD_RETRY = "-upload-retry";
+  public static final String TOPIC_SUFFIX_UPLOAD_DLT = "-upload-dlt";
+  public static final String TOPIC_SUFFIX_DELETE_RETRY = "-delete-retry";
+  public static final String TOPIC_SUFFIX_DELETE_DLT = "-delete-dlt";
+  public static final String KAFKA_RETRY_ATTEMPTS = "3";
+  public static final long KAFKA_RETRY_DELAY_MS = 1000L;
+  public static final double KAFKA_RETRY_MULTIPLIER = 2.0;
 
   // Error Messages
   public static final String ERROR_MSG_LEN_VALIDATION =

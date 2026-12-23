@@ -1,8 +1,10 @@
 package com.personal.springlessons.component.kafka;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.personal.springlessons.exception.InvalidUUIDException;
 import com.personal.springlessons.exception.items.DuplicatedBarcodeException;
 import com.personal.springlessons.model.csv.DiscardedItemCsv;
 import com.personal.springlessons.model.dto.response.KafkaMessageItemDTO;
@@ -17,9 +19,13 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.kafka.annotation.BackOff;
+import org.springframework.kafka.annotation.DltHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.annotation.RetryableTopic;
 import org.springframework.kafka.retrytopic.DltStrategy;
+import org.springframework.kafka.support.KafkaHeaders;
+import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,8 +51,18 @@ public class ItemsKafkaListener {
     this.tracer = tracer;
   }
 
-  @RetryableTopic(attempts = Constants.S_VAL_1, dltStrategy = DltStrategy.NO_DLT,
-      exclude = DuplicatedBarcodeException.class)
+  /**
+   * Retries a failed message twice, after 1 and 2 seconds, then moves it to the dead-letter topic.
+   * A duplicated barcode or an invalid order id fails again on every attempt, so it goes to the
+   * dead-letter topic at once.
+   */
+  @RetryableTopic(attempts = Constants.KAFKA_RETRY_ATTEMPTS,
+      backOff = @BackOff(delay = Constants.KAFKA_RETRY_DELAY_MS,
+          multiplier = Constants.KAFKA_RETRY_MULTIPLIER),
+      dltStrategy = DltStrategy.FAIL_ON_ERROR,
+      exclude = {DuplicatedBarcodeException.class, InvalidUUIDException.class},
+      retryTopicSuffix = Constants.TOPIC_SUFFIX_UPLOAD_RETRY,
+      dltTopicSuffix = Constants.TOPIC_SUFFIX_UPLOAD_DLT)
   @KafkaListener(groupId = "upload-items.group", topics = Constants.TOPIC_ITEMS,
       filter = "uploadItemsRecordFilter", concurrency = Constants.S_VAL_1)
   public void upload(@Payload KafkaMessageItemDTO message) {
@@ -93,7 +109,12 @@ public class ItemsKafkaListener {
     }
   }
 
-  @RetryableTopic(attempts = Constants.S_VAL_1, dltStrategy = DltStrategy.NO_DLT)
+  @RetryableTopic(attempts = Constants.KAFKA_RETRY_ATTEMPTS,
+      backOff = @BackOff(delay = Constants.KAFKA_RETRY_DELAY_MS,
+          multiplier = Constants.KAFKA_RETRY_MULTIPLIER),
+      dltStrategy = DltStrategy.FAIL_ON_ERROR, exclude = InvalidUUIDException.class,
+      retryTopicSuffix = Constants.TOPIC_SUFFIX_DELETE_RETRY,
+      dltTopicSuffix = Constants.TOPIC_SUFFIX_DELETE_DLT)
   @KafkaListener(groupId = "delete-items.group", topics = Constants.TOPIC_ITEMS,
       filter = "deleteItemsRecordFilter", concurrency = Constants.S_VAL_1)
   public void delete(@Payload KafkaMessageItemDTO message) {
@@ -132,6 +153,22 @@ public class ItemsKafkaListener {
     } finally {
       span.end();
     }
+  }
+
+  /**
+   * Logs the messages that reach a dead-letter topic: after the last retry, or at once for the
+   * exceptions excluded from the retries. The cause header names the exception thrown by the
+   * listener, not the container exception that wraps it.
+   */
+  @DltHandler
+  public void handleDeadLetter(@Payload KafkaMessageItemDTO message,
+      @Header(KafkaHeaders.RECEIVED_TOPIC) String topic,
+      @Header(name = KafkaHeaders.EXCEPTION_CAUSE_FQCN,
+          required = false) byte @Nullable [] exception) {
+    String exceptionName =
+        exception == null ? "unknown" : new String(exception, StandardCharsets.UTF_8);
+    log.error("Item message moved to dead-letter topic '{}' after '{}': '{}'", topic, exceptionName,
+        message);
   }
 
   private static void tagIfPresent(Span span, String key, @Nullable String value) {

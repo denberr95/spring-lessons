@@ -13,7 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
-import com.personal.springlessons.exception.SpringLessonsApplicationException;
+import com.personal.springlessons.component.kafka.ItemsMessagesEvent;
 import com.personal.springlessons.exception.items.DuplicatedItemsException;
 import com.personal.springlessons.model.dto.ItemDTO;
 import com.personal.springlessons.model.dto.OrderItemsDTO;
@@ -21,16 +21,17 @@ import com.personal.springlessons.model.dto.response.KafkaMessageItemDTO;
 import com.personal.springlessons.model.entity.items.ItemsEntity;
 import com.personal.springlessons.model.entity.items.OrderItemsEntity;
 import com.personal.springlessons.model.lov.Channel;
+import com.personal.springlessons.model.lov.ItemStatus;
 import com.personal.springlessons.repository.items.IItemsRepository;
 import com.personal.springlessons.repository.items.IOrderItemsRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.messaging.Message;
+import org.springframework.context.ApplicationEventPublisher;
 
 import io.micrometer.observation.ObservationRegistry;
 
@@ -44,7 +45,7 @@ class ItemsServiceUnitTest {
   private IItemsRepository itemsRepository;
 
   @Mock
-  private KafkaTemplate<String, KafkaMessageItemDTO> kafkaTemplate;
+  private ApplicationEventPublisher applicationEventPublisher;
 
   private ItemsService itemsService;
 
@@ -52,7 +53,7 @@ class ItemsServiceUnitTest {
   void setUp() {
     ObservationRegistry observationRegistry = ObservationRegistry.create();
     this.itemsService = new ItemsService(observationRegistry, this.orderItemsRepository,
-        this.itemsRepository, this.kafkaTemplate);
+        this.itemsRepository, this.applicationEventPublisher);
   }
 
   private OrderItemsDTO buildOrder(String... barcodes) {
@@ -68,21 +69,52 @@ class ItemsServiceUnitTest {
     return order;
   }
 
+  private List<KafkaMessageItemDTO> capturePublishedMessages() {
+    ArgumentCaptor<ItemsMessagesEvent> captor = ArgumentCaptor.forClass(ItemsMessagesEvent.class);
+    verify(this.applicationEventPublisher).publishEvent(captor.capture());
+    return captor.getValue().messages();
+  }
+
   @Test
-  @SuppressWarnings("unchecked")
-  void givenKafkaSendThrows_whenUpload_thenThrowSpringLessonsApplicationException() {
+  void givenOrder_whenUpload_thenPublishOneUploadMessagePerItemWithTheSavedOrderId() {
     UUID orderId = UUID.randomUUID();
     OrderItemsEntity savedEntity = new OrderItemsEntity();
     savedEntity.setId(orderId);
-
-    OrderItemsDTO order = this.buildOrder("BARCODE-001");
-
     when(this.orderItemsRepository.saveAndFlush(any())).thenReturn(savedEntity);
-    when(this.kafkaTemplate.send(any(Message.class)))
-        .thenThrow(new RuntimeException("kafka error"));
 
-    assertThrows(SpringLessonsApplicationException.class,
-        () -> this.itemsService.upload(order, Channel.INSOMNIA));
+    OrderItemsDTO result =
+        this.itemsService.upload(this.buildOrder("BARCODE-001", "BARCODE-002"), Channel.INSOMNIA);
+
+    assertEquals(orderId.toString(), result.getId());
+    List<KafkaMessageItemDTO> messages = this.capturePublishedMessages();
+    assertEquals(List.of("BARCODE-001", "BARCODE-002"),
+        messages.stream().map(KafkaMessageItemDTO::getBarcode).toList());
+    messages.forEach(message -> {
+      assertEquals(ItemStatus.UPLOAD, message.getItemStatus());
+      assertEquals(orderId.toString(), message.getIdOrderItems());
+    });
+  }
+
+  @Test
+  void givenOrder_whenDelete_thenPublishOneDeleteMessagePerItemWithItsIds() {
+    String orderId = UUID.randomUUID().toString();
+    String firstItemId = UUID.randomUUID().toString();
+    String secondItemId = UUID.randomUUID().toString();
+    OrderItemsDTO order = this.buildOrder("BARCODE-001", "BARCODE-002");
+    order.setId(orderId);
+    order.getItems().get(0).setId(firstItemId);
+    order.getItems().get(1).setId(secondItemId);
+
+    this.itemsService.delete(order, Channel.INSOMNIA);
+
+    List<KafkaMessageItemDTO> messages = this.capturePublishedMessages();
+    assertEquals(List.of(firstItemId, secondItemId),
+        messages.stream().map(KafkaMessageItemDTO::getId).toList());
+    messages.forEach(message -> {
+      assertEquals(ItemStatus.DELETE, message.getItemStatus());
+      assertEquals(orderId, message.getIdOrderItems());
+    });
+    verifyNoInteractions(this.orderItemsRepository, this.itemsRepository);
   }
 
   @Test
@@ -95,7 +127,7 @@ class ItemsServiceUnitTest {
     assertEquals(List.of("DUP-001"), exception.getDuplicatedBarcodes());
     assertEquals(List.of(), exception.getExistingBarcodes());
     verify(this.orderItemsRepository, never()).saveAndFlush(any());
-    verifyNoInteractions(this.kafkaTemplate);
+    verifyNoInteractions(this.applicationEventPublisher);
   }
 
   @Test
@@ -112,6 +144,6 @@ class ItemsServiceUnitTest {
     assertEquals(List.of(), exception.getDuplicatedBarcodes());
     assertEquals(List.of("EXT-001"), exception.getExistingBarcodes());
     verify(this.orderItemsRepository, never()).saveAndFlush(any());
-    verifyNoInteractions(this.kafkaTemplate);
+    verifyNoInteractions(this.applicationEventPublisher);
   }
 }

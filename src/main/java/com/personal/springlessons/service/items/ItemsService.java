@@ -4,7 +4,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-import com.personal.springlessons.exception.SpringLessonsApplicationException;
+import com.personal.springlessons.component.kafka.ItemsMessagesEvent;
 import com.personal.springlessons.exception.items.DuplicatedItemsException;
 import com.personal.springlessons.model.dto.ItemDTO;
 import com.personal.springlessons.model.dto.OrderItemsDTO;
@@ -17,12 +17,11 @@ import com.personal.springlessons.model.lov.ItemStatus;
 import com.personal.springlessons.repository.items.IItemsRepository;
 import com.personal.springlessons.repository.items.IOrderItemsRepository;
 import com.personal.springlessons.util.Constants;
-import com.personal.springlessons.util.Methods;
 
+import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.messaging.Message;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,15 +36,15 @@ public class ItemsService {
   private final ObservationRegistry observationRegistry;
   private final IOrderItemsRepository orderItemsRepository;
   private final IItemsRepository itemsRepository;
-  private final KafkaTemplate<String, KafkaMessageItemDTO> kafkaTemplate;
+  private final ApplicationEventPublisher applicationEventPublisher;
 
   public ItemsService(ObservationRegistry observationRegistry,
       IOrderItemsRepository orderItemsRepository, IItemsRepository itemsRepository,
-      KafkaTemplate<String, KafkaMessageItemDTO> kafkaTemplate) {
+      ApplicationEventPublisher applicationEventPublisher) {
     this.observationRegistry = observationRegistry;
     this.orderItemsRepository = orderItemsRepository;
     this.itemsRepository = itemsRepository;
-    this.kafkaTemplate = kafkaTemplate;
+    this.applicationEventPublisher = applicationEventPublisher;
   }
 
   @Observed(name = "items.upload", contextualName = "upload-order-items")
@@ -62,11 +61,10 @@ public class ItemsService {
     data.setChannel(channel);
     OrderItemsEntity saved = this.orderItemsRepository.saveAndFlush(data);
 
-    order.getItems().forEach(i -> {
-      KafkaMessageItemDTO message =
-          this.buildKafkaMessage(i, ItemStatus.UPLOAD, saved.getId().toString());
-      this.notifyKafkaItems(message, Constants.TOPIC_ITEMS);
-    });
+    // ItemsKafkaPublisher sends the messages after the commit, when the order exists.
+    List<KafkaMessageItemDTO> messages = order.getItems().stream()
+        .map(i -> this.buildKafkaMessage(i, ItemStatus.UPLOAD, saved.getId().toString())).toList();
+    this.applicationEventPublisher.publishEvent(new ItemsMessagesEvent(messages));
 
     OrderItemsDTO result = new OrderItemsDTO();
     result.setId(saved.getId().toString());
@@ -82,11 +80,12 @@ public class ItemsService {
           String.valueOf(order.getItems().size()));
     }
 
-    order.getItems().forEach(i -> {
+    List<KafkaMessageItemDTO> messages = order.getItems().stream().map(i -> {
       KafkaMessageItemDTO message = this.buildKafkaMessage(i, ItemStatus.DELETE, order.getId());
       message.setId(i.getId());
-      this.notifyKafkaItems(message, Constants.TOPIC_ITEMS);
-    });
+      return message;
+    }).toList();
+    this.applicationEventPublisher.publishEvent(new ItemsMessagesEvent(messages));
   }
 
   @Observed(name = "items.retrieval", contextualName = "get-all-order-items")
@@ -150,26 +149,8 @@ public class ItemsService {
     }
   }
 
-  private void notifyKafkaItems(KafkaMessageItemDTO message, String topic) {
-    Observation obs =
-        Observation.createNotStarted("items.kafka.notification", this.observationRegistry)
-            .contextualName("notify-kafka-message-items")
-            .lowCardinalityKeyValue(Constants.OPERATION, message.getItemStatus().name())
-            .highCardinalityKeyValue(Constants.SPAN_KEY_ID_ORDER_ITEMS, message.getIdOrderItems())
-            .highCardinalityKeyValue(Constants.SPAN_KEY_BARCODE, message.getBarcode());
-    obs.start();
-    try {
-      Message<Object> kafkaMessage = Methods.createKafkaMessage(message, topic);
-      this.kafkaTemplate.send(kafkaMessage);
-    } catch (Exception e) {
-      obs.error(e);
-      throw new SpringLessonsApplicationException(e);
-    } finally {
-      obs.stop();
-    }
-  }
-
-  private KafkaMessageItemDTO buildKafkaMessage(ItemDTO item, ItemStatus status, String orderId) {
+  private KafkaMessageItemDTO buildKafkaMessage(ItemDTO item, ItemStatus status,
+      @Nullable String orderId) {
     KafkaMessageItemDTO message = new KafkaMessageItemDTO();
     message.setBarcode(item.getBarcode());
     message.setName(item.getName());
