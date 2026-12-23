@@ -5,6 +5,8 @@
 - [Security](#security)
 - [Database](#database)
 - [Audit Trail](#audit-trail)
+- [Books Validation](#books-validation)
+- [Items Processing](#items-processing)
 - [Observability](#observability)
 
 ---
@@ -229,6 +231,81 @@ history.revinfo       ──────  history.books_audit
 ```
 
 Setting `store_data_at_delete = true` ensures book data is preserved even after deletion.
+
+---
+
+## Books Validation
+
+The id of a book comes from the path or from the database, never from the request body: `IBooksMapper` ignores it on create and update, and the OpenAPI schema marks it read-only.
+
+A book is a duplicate of another one with the same name, publication date and number of pages (unique constraint `uk_books_name_pub_date_pages`):
+
+- `POST /books` and `PUT /books/{id}` check it before saving and return 409.
+- `POST /books/upload` checks every row of the CSV file against the earlier rows and against the database. The duplicated rows are reported in the CSV validation response (400) with their row number, and nothing is saved.
+- Two concurrent requests can both pass the check. The database then rejects the second one, and `BooksRestControllerAdvice` maps the violation of that constraint to 409.
+
+---
+
+## Items Processing
+
+Item uploads and deletions are asynchronous: the REST call validates the request and saves the order, and two Kafka listeners save or delete the items.
+
+### Publishing after the commit
+
+`ItemsService` does not send to Kafka itself. It publishes an `ItemsMessagesEvent` with one message per item, and `ItemsKafkaPublisher` sends the messages to `topic-items` in a `@TransactionalEventListener(phase = AFTER_COMMIT)`:
+
+- a listener never reads an item whose order is not committed yet;
+- a rollback sends nothing;
+- after the commit the request can no longer fail, so a message that cannot be sent or delivered is logged and the others are still sent.
+
+If the application stops between the commit and the sends, the order stays without its items. Only a transactional outbox would cover that case.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant R as ItemsRestController
+    participant S as ItemsService
+    participant DB as PostgreSQL
+    participant P as ItemsKafkaPublisher
+    participant K as topic-items
+    participant L as ItemsKafkaListener
+    C->>R: POST /items
+    R->>S: upload(order)
+    S->>DB: save order
+    S->>S: publish ItemsMessagesEvent
+    S->>DB: commit
+    S->>P: publish(event) after the commit
+    P-)K: one message per item
+    S-->>R: order with its id
+    R-->>C: 200
+    K-)L: upload message
+    L->>DB: save item
+```
+
+### Retries and dead-letter topics
+
+Two listeners read `topic-items`, each in its own consumer group and with a record filter that keeps only its operation. A failed message is retried twice, after 1 and then 2 seconds, and then moved to the dead-letter topic of its listener:
+
+| Listener | Consumer group | Retry topics | Dead-letter topic | Sent to the dead-letter topic at once |
+| --- | --- | --- | --- | --- |
+| Upload | `upload-items.group` | `topic-items-upload-retry-1000`, `topic-items-upload-retry-2000` | `topic-items-upload-dlt` | `DuplicatedBarcodeException`, `InvalidUUIDException` |
+| Delete | `delete-items.group` | `topic-items-delete-retry-1000`, `topic-items-delete-retry-2000` | `topic-items-delete-dlt` | `InvalidUUIDException` |
+
+- The two listeners use different topic suffixes: with the defaults they would share the same retry and dead-letter topics.
+- The exceptions in the last column would fail again on every attempt, so they are not retried.
+- `ItemsKafkaListener.handleDeadLetter` logs every dead-letter message with its topic and the exception thrown by the listener, read from the `kafka_exception-cause-fqcn` header.
+
+### Deleting items
+
+`DELETE /items` validates the body with the `OnDelete` validation group:
+
+- the order id and every item id are required and must be UUIDs;
+- name, price and barcode are not needed;
+- an invalid body returns 400 and sends nothing.
+
+The listener looks the item up inside its order, so the id of an item is not enough to delete it from another order. An item that is not in the order is logged and skipped. When the last item of an order is deleted, the order is deleted too.
+
+The endpoint returns 204 although the deletion happens later. 202 would describe it better, but changing it needs a new API version.
 
 ---
 
