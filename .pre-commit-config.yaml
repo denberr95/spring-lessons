@@ -85,9 +85,9 @@ repos:
    rev: v0.12.0
    hooks:
     - id: shellcheck
-      name: entrypoint-shellcheck
-      entry: podman run --rm --interactive --volume ./:/mnt:ro docker.io/koalaman/shellcheck:v0.12.0 entrypoint.sh
-      files: entrypoint.sh
+      name: shellcheck
+      entry: podman run --rm --interactive --volume ./:/mnt:ro --workdir /mnt docker.io/koalaman/shellcheck:v0.12.0 --external-sources
+      files: '\.sh$'
       language: system
  - repo: https://github.com/sqlfluff/sqlfluff
    rev: 4.1.0

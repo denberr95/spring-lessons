@@ -7,19 +7,16 @@
             "request": "launch",
             "mainClass": "com.personal.springlessons.SpringLessonsApplication",
             "projectName": "spring-lessons",
-            "console": "internalConsole",
-            "envFile": "${workspaceFolder}/collections/.env",
-            "preLaunchTask": "start-podman-env",
-            "postDebugTask": "stop-podman-env",
-            "linux": {
-                "vmArgs": "-Dspring.profiles.active=default,linux"
-            },
-            "osx": {
-                "vmArgs": "-Dspring.profiles.active=default,linux"
-            },
-            "windows": {
-                "vmArgs": "-Dspring.profiles.active=default,windows"
-            }
+            "cwd": "${workspaceFolder}",
+            "console": "internalConsole"
+        },
+        {
+            "type": "java",
+            "name": "Attach to Spring Lessons (port 5005)",
+            "request": "attach",
+            "hostName": "localhost",
+            "port": 5005,
+            "projectName": "spring-lessons"
         }
     ]
 }

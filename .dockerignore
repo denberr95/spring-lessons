@@ -40,6 +40,11 @@ Thumbs.db
 # Ignore Containerfile
 Containerfile
 
+# Ignore development scripts
+dev.sh
+dev.ps1
+scripts/
+
 # Ignore maven wrapper
 .mvn/
 mvnw
