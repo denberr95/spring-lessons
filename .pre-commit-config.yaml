@@ -28,8 +28,14 @@ repos:
     - id: check-symlinks
     - id: fix-byte-order-marker
     - id: mixed-line-ending
+      exclude: '\.(ps1|cmd|bat)$'
       args:
        - --fix=lf
+    - id: mixed-line-ending
+      name: mixed line ending (crlf for Windows scripts)
+      files: '\.(ps1|cmd|bat)$'
+      args:
+       - --fix=crlf
     - id: pretty-format-json
       args:
        - --autofix
