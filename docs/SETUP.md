@@ -96,7 +96,17 @@ The repository has one entry point for each operating system, with the same comm
 - `./dev.sh` on Linux and macOS, for Bash 3.2 or later;
 - `.\dev.ps1` on Windows, for Windows PowerShell 5.1 or PowerShell 7.
 
-Each command runs a script under `scripts/`, which you can also run directly: for example `./dev.sh infra up` runs `scripts/infra.sh up`. The scripts work from any folder, because they move to the project root first. They print each command before running it and stop at the first command that fails, with its exit code. Exit code `2` means wrong arguments. Run `./dev.sh help` for the list of commands and `./dev.sh <command> help` for the details of one.
+Each command runs a script of its system, which you can also run directly: for example `./dev.sh infra up` runs `scripts/unix/infra.sh up`, and `.\dev.ps1 infra up` runs `scripts\win\infra.ps1 up`.
+
+```text
+dev.sh      entry point for Linux and macOS
+dev.ps1     entry point for Windows
+scripts/
+  unix/     one Bash script for each command, shared helpers in lib/common.sh
+  win/      one PowerShell script for each command, shared helpers in lib/common.ps1
+```
+
+The scripts work from any folder, because they move to the project root first. They print each command before running it and stop at the first command that fails, with its exit code. Exit code `2` means wrong arguments. Run `./dev.sh help` for the list of commands and `./dev.sh <command> help` for the details of one.
 
 A typical session:
 

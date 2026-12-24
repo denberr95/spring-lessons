@@ -32,7 +32,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-The development commands are in two equivalent entry points: `./dev.sh` (Bash, Linux and macOS) and `.\dev.ps1` (PowerShell, Windows). Each command runs a script under `scripts/`. Run `./dev.sh help` for the list; see [Development Scripts](../docs/SETUP.md#development-scripts).
+The development commands are in two equivalent entry points: `./dev.sh` (Bash, Linux and macOS) and `.\dev.ps1` (PowerShell, Windows). Each command runs a script under `scripts/unix/` (Bash) or `scripts/win/` (PowerShell). Run `./dev.sh help` for the list; see [Development Scripts](../docs/SETUP.md#development-scripts).
 
 The application reads `collections/.env` by itself (`spring.config.import` in `application.properties`), so no environment variable or Spring profile is needed to run it or to test it from the project root.
 
@@ -95,4 +95,4 @@ Use matching skill files under `.claude/skills/`. Each skill encodes a repeatabl
   - **`logs/`**: Stores application logs generated during local testing. Never commit its contents.
   - **`docs/`**: Contains project documentation. Must be updated whenever a new feature is developed.
   - **`collections/`**: Contains Podman Compose files, `.env` files, and the configuration of the local services. Required for local infrastructure.
-  - **`scripts/`**: Contains the scripts that `dev.sh` and `dev.ps1` run, plus their shared helpers in `scripts/lib/`. Every operation has a Bash version (`.sh`, Bash 3.2, LF) and a PowerShell version (`.ps1`, PowerShell 5.1 and 7+, CRLF) with the same arguments, messages and exit codes: change both together.
+  - **`scripts/`**: Contains the scripts that `dev.sh` and `dev.ps1` run. `scripts/unix/` holds the Bash versions (`.sh`, Bash 3.2, LF) and `scripts/win/` the PowerShell versions (`.ps1`, PowerShell 5.1 and 7+, CRLF), each folder with its shared helpers in `lib/`. Every operation has both versions, with the same arguments, messages and exit codes: change both together.
