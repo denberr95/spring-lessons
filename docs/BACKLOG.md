@@ -26,7 +26,6 @@ I codici non cambiano quando un punto viene risolto e tolto, quindi nella numera
 
 | ID | Problema | Impatto | Lavoro |
 | --- | --- | --- | --- |
-| [M1](#m1-laudit-si-fida-dellheader-x-forwarded-for) | L'audit si fida dell'header `X-Forwarded-For` | IP falsificabili; un header lungo blocca tutte le scritture sui libri | Piccolo |
 | [L13](#l13-un-handler-generico-delle-eccezioni-trasformerebbe-i-403-in-500) | Un handler generico delle eccezioni trasformerebbe i 403 in 500 | Rifiuti di autorizzazione restituiti come errori interni | Piccolo |
 
 ---
@@ -39,31 +38,7 @@ Nessun punto aperto.
 
 ## Media priorità
 
-### M1. L'audit si fida dell'header X-Forwarded-For
-
-**Dove:** [CustomRevisionEntityListener.java:64](../src/main/java/com/personal/springlessons/model/entity/revision/CustomRevisionEntityListener.java#L64), [V6__create_revinfo.sql:8](../src/main/resources/db/migration/V6__create_revinfo.sql#L8)
-
-**Problema.** L'IP registrato nell'audit è il primo valore di `X-Forwarded-For`, quindi qualsiasi client può falsificarlo. La colonna è `VARCHAR(45)`: un header più lungo, per esempio una catena di tre o quattro proxy, fa fallire l'inserimento della revisione e tutte le scritture sui libri rispondono 500.
-
-**Soluzione.** Fidarsi degli header inoltrati è una scelta di deploy, non del codice:
-
-- usare solo `request.getRemoteAddr()`;
-- dietro un reverse proxy, impostare `server.forward-headers-strategy=native` solo nel profilo runtime, e configurare il proxy perché sovrascriva l'header invece di accodarvi valori;
-- validare il valore prima di salvarlo:
-
-```java
-private static final Pattern IP_LITERAL = Pattern.compile("^[0-9A-Fa-f:.]{2,45}$");
-
-private String resolveIpAddress(HttpServletRequest request) {
-  String ip = request.getRemoteAddr();
-  String result = ip != null && IP_LITERAL.matcher(ip).matches()
-      ? ip : Constants.S_UNKNOWN_IP_ADDRESS;
-  log.debug("Resolved IP address: '{}'", result);
-  return result;
-}
-```
-
-**Verifica.** `POST /books` con un `X-Forwarded-For` di 100 caratteri risponde 201, e lo storico SOAP mostra `127.0.0.1`.
+Nessun punto aperto.
 
 ---
 
@@ -73,7 +48,7 @@ private String resolveIpAddress(HttpServletRequest request) {
 
 **Dove:** [CommonRestControllerAdvice.java:51](../src/main/java/com/personal/springlessons/controller/CommonRestControllerAdvice.java#L51), [SecurityConfig.java:25](../src/main/java/com/personal/springlessons/config/SecurityConfig.java#L25)
 
-**Problema.** Quando un `@PreAuthorize` rifiuta una richiesta, il controller solleva una `AccessDeniedException`. Oggi nessun `@ExceptionHandler` la intercetta, quindi arriva a Spring Security, che risponde 403 tramite `CustomAccessDeniedHandler`. Se in `CommonRestControllerAdvice` si aggiunge un `@ExceptionHandler(Exception.class)` generico, quell'handler intercetta anche la `AccessDeniedException` e risponde 500. I test che si aspettano 403 ([BooksRestControllerTest.java:155](../src/test/java/com/personal/springlessons/controller/books/BooksRestControllerTest.java#L155), [ItemsRestControllerTest.java:169](../src/test/java/com/personal/springlessons/controller/items/ItemsRestControllerTest.java#L169)) se ne accorgerebbero, ma solo dopo la modifica.
+**Problema.** Quando un `@PreAuthorize` rifiuta una richiesta, il controller solleva una `AccessDeniedException`. Oggi nessun `@ExceptionHandler` la intercetta, quindi arriva a Spring Security, che risponde 403 tramite `CustomAccessDeniedHandler`. Se in `CommonRestControllerAdvice` si aggiunge un `@ExceptionHandler(Exception.class)` generico, quell'handler intercetta anche la `AccessDeniedException` e risponde 500. I test che si aspettano 403 ([BooksRestControllerTest.java:161](../src/test/java/com/personal/springlessons/controller/books/BooksRestControllerTest.java#L161), [ItemsRestControllerTest.java:169](../src/test/java/com/personal/springlessons/controller/items/ItemsRestControllerTest.java#L169)) se ne accorgerebbero, ma solo dopo la modifica.
 
 **Soluzione.** Prima o insieme all'handler generico, aggiungere in `CommonRestControllerAdvice` un handler specifico che rilancia l'eccezione, così la risposta resta quella di `CustomAccessDeniedHandler`:
 
@@ -98,7 +73,6 @@ Nessun punto aperto.
 
 ## Ordine consigliato
 
-1. M1: correzione piccola.
-2. L13.
+1. L13: correzione piccola.
 
 Ogni correzione va accompagnata dal test indicato nella sua verifica.

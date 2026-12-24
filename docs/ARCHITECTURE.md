@@ -241,6 +241,15 @@ history.revinfo       ──────  history.books_audit
 
 Setting `store_data_at_delete = true` ensures book data is preserved even after deletion.
 
+### Audited IP address
+
+The IP address of a revision is the address of the connection, `request.getRemoteAddr()`:
+
+- the `X-Forwarded-For` header is ignored, because any client can set it;
+- a value that does not match `Constants.S_REGEX_IP_ADDRESS` is stored as `UNKNOWN_IP_ADDRESS`. The pattern accepts an IPv4 or IPv6 address of at most 45 characters, the size of the `ip_address` column, also in square brackets: Jetty writes the IPv6 addresses as `[0:0:0:0:0:0:0:1]`.
+
+Behind a reverse proxy, set `SERVER_REQUEST_HEADER_FORWARDED_STRATEGY=web-server` for the `runtime` profile: Jetty then returns the first address of `X-Forwarded-For`. Configure the proxy to overwrite that header instead of appending to it, otherwise the first address is still the one sent by the client. The local container in `compose-app.yaml` sets `none`, because no proxy is in front of it.
+
 ---
 
 ## Books Validation
