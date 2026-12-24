@@ -1,6 +1,7 @@
 package com.personal.springlessons.model.entity.revision;
 
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -20,6 +21,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 public class CustomRevisionEntityListener implements RevisionListener {
 
   private static final Logger log = LoggerFactory.getLogger(CustomRevisionEntityListener.class);
+
+  private static final Pattern IP_ADDRESS_PATTERN = Pattern.compile(Constants.S_REGEX_IP_ADDRESS);
 
   @Override
   public void newRevision(Object revisionEntity) {
@@ -61,12 +64,13 @@ public class CustomRevisionEntityListener implements RevisionListener {
     return result;
   }
 
+  // The address of the connection only: any client can set X-Forwarded-For. Behind a reverse proxy,
+  // server.request.header.forwarded.strategy=web-server makes Jetty return the client address.
   private String resolveIpAddress(HttpServletRequest request) {
-    String result = Methods.firstNonBlank(request.getHeader(Constants.S_X_FORWARDED_FOR),
-        request.getRemoteAddr(), Constants.S_UNKNOWN_IP_ADDRESS);
-    if (result == null) {
-      result = Constants.S_UNKNOWN_IP_ADDRESS;
-    }
+    String remoteAddress = request.getRemoteAddr();
+    String result =
+        remoteAddress != null && IP_ADDRESS_PATTERN.matcher(remoteAddress).matches() ? remoteAddress
+            : Constants.S_UNKNOWN_IP_ADDRESS;
     log.debug("Resolved IP address: '{}'", result);
     return result;
   }

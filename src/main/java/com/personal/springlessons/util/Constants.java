@@ -85,10 +85,13 @@ public final class Constants {
   public static final String S_REGEX_BARCODE = "^(\\d{8}|\\d{12}|\\d{13}|\\d{14})$";
   public static final String S_REGEX_UUID =
       "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
+  // An IPv4 or IPv6 address, at most 45 characters like the audit column. Jetty writes the IPv6
+  // addresses in square brackets, for example [0:0:0:0:0:0:0:1].
+  public static final String S_REGEX_IP_ADDRESS =
+      "^([0-9A-Fa-f:.]{2,45}|\\[[0-9A-Fa-f:.]{2,43}\\])$";
   public static final String S_CSV = "csv";
   public static final String S_ETAG = "ETag";
   public static final String S_X_TOTAL_RECORDS = "X-Total-Records";
-  public static final String S_X_FORWARDED_FOR = "X-Forwarded-For";
   public static final String S_API_VERSION = "API-Version";
   public static final String S_UNKNOWN_IP_ADDRESS = "UNKNOWN_IP_ADDRESS";
   public static final String S_UNKNOWN_CLIENT_ID = "UNKNOWN_CLIENT_ID";

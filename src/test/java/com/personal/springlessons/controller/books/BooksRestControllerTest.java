@@ -3,9 +3,11 @@ package com.personal.springlessons.controller.books;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.time.Month;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -13,6 +15,8 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import com.personal.springlessons.model.dto.BookDTO;
+import com.personal.springlessons.model.dto.platformhistory.BookRevisionType;
+import com.personal.springlessons.model.dto.platformhistory.GetBookHistoryRequest;
 import com.personal.springlessons.model.dto.wrapper.BooksWrapperDTO;
 import com.personal.springlessons.model.lov.Channel;
 import com.personal.springlessons.model.lov.Genre;
@@ -89,6 +93,8 @@ class BooksRestControllerTest {
   private String invalidToken;
   private RestClient restClient;
   private static final int TOTAL = 5;
+  // Jetty writes the IPv6 addresses in square brackets.
+  private static final List<String> LOOPBACK_ADDRESSES = List.of("127.0.0.1", "[0:0:0:0:0:0:0:1]");
 
   private String retrieveAccessToken(String clientId, String clientSecret) {
     this.restClient = RestClient.builder().baseUrl(this.idpUrl).build();
@@ -285,6 +291,27 @@ class BooksRestControllerTest {
     this.restTestClient.post().uri(this.baseUrl).contentType(MediaType.APPLICATION_JSON)
         .headers(this.retrieveHttpHeaders(this.validToken)).body(newBook).exchange().expectStatus()
         .isCreated();
+  }
+
+  @Test
+  void givenLongForwardedForHeader_whenSave_thenAuditTheConnectionAddress() {
+    BookDTO newBook =
+        new BookDTO(null, "Forwarded Book", 120, LocalDate.of(2024, Month.MAY, 1), Genre.MYSTERY);
+    String forwardedFor = String.join(", ", Collections.nCopies(8, "198.51.100.17"));
+
+    BookDTO created = this.restTestClient.post().uri(this.baseUrl)
+        .contentType(MediaType.APPLICATION_JSON).headers(headers -> {
+          this.retrieveHttpHeaders(this.validToken).accept(headers);
+          headers.add("X-Forwarded-For", forwardedFor);
+        }).body(newBook).exchange().expectStatus().isCreated().expectBody(BookDTO.class)
+        .returnResult().getResponseBody();
+
+    assertNotNull(created);
+    GetBookHistoryRequest request = new GetBookHistoryRequest();
+    request.setBookId(created.id());
+    List<BookRevisionType> revisions = this.bookService.getBookHistory(request).getRevisionsDTO();
+    assertEquals(1, revisions.size());
+    assertTrue(LOOPBACK_ADDRESSES.contains(revisions.get(0).getIpAddress()));
   }
 
   @Test
