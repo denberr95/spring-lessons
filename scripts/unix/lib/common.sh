@@ -1,10 +1,10 @@
 # shellcheck shell=bash
 # Shared settings and helpers of the development scripts.
-# Source this file from dev.sh or from a script under scripts/: do not run it.
+# Source this file from a script under scripts/unix/: do not run it.
 # Sourcing it moves the current directory to the project root.
 
 PROJECT_NAME="spring-lessons"
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 ENV_FILE="./collections/.env"
 COMPOSE_ENV_FILE="./collections/compose-env.yaml"
 COMPOSE_APP_FILE="./collections/compose-app.yaml"

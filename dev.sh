@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Entry point of the development commands on Linux and macOS. Run ./dev.sh help for the list.
-# Each command runs a script under scripts/, which you can also run directly.
+# Each command runs a script under scripts/unix/, which you can also run directly.
 set -euo pipefail
 
-SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scripts"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scripts/unix"
 
 usage() {
     cat <<'EOF'

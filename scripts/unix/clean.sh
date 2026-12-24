@@ -2,7 +2,7 @@
 # Removes the build output and the local logs.
 set -euo pipefail
 
-# shellcheck source=scripts/lib/common.sh
+# shellcheck source=scripts/unix/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 CLEANED_DIRECTORIES="bin logs target"

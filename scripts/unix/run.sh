@@ -2,7 +2,7 @@
 # Runs the application from the sources with the Spring Boot Maven plugin, optionally with the debugger.
 set -euo pipefail
 
-# shellcheck source=scripts/lib/common.sh
+# shellcheck source=scripts/unix/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 DEFAULT_DEBUG_PORT=5005

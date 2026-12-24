@@ -1,11 +1,11 @@
 # Entry point of the development commands on Windows. Run .\dev.ps1 help for the list.
-# Each command runs a script under scripts\, which you can also run directly.
+# Each command runs a script under scripts\win\, which you can also run directly.
 # Compatible with Windows PowerShell 5.1 and PowerShell 7+.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $commandArgs = @($args)
-$scriptsDir = Join-Path $PSScriptRoot 'scripts'
+$scriptsDir = Join-Path (Join-Path $PSScriptRoot 'scripts') 'win'
 $scriptCommands = @('infra', 'run', 'test', 'verify', 'build', 'image', 'app', 'deps', 'format', 'hooks', 'clean')
 
 $Usage = @'

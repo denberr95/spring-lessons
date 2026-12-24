@@ -1,5 +1,5 @@
 # Shared settings and helpers of the development scripts.
-# Dot-source this file from dev.ps1 or from a script under scripts\: do not run it.
+# Dot-source this file from a script under scripts\win\: do not run it.
 # The scripts run their commands from the project root, saved in $RootDir.
 # Compatible with Windows PowerShell 5.1 and PowerShell 7+.
 
@@ -7,7 +7,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $ProjectName = 'spring-lessons'
-$RootDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$RootDir = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 $EnvFile = './collections/.env'
 $ComposeEnvFile = './collections/compose-env.yaml'
 $ComposeAppFile = './collections/compose-app.yaml'
