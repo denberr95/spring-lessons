@@ -22,22 +22,21 @@ services:
       retries: 5
       start_period: 10s
 
-  jaeger:
-    image: jaegertracing/jaeger:${IMAGE_JAEGER}
+  tempo:
+    image: grafana/tempo:${IMAGE_TEMPO}
     restart: "no"
-    hostname: jaeger
+    hostname: tempo
     environment:
-      - LOG_LEVEL=debug
       - TZ=${TZ}
+    command:
+      - -target=all
+      - -config.file=/etc/tempo/tempo.yaml
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo/tempo.yaml
     ports:
-      - "6831"   # accept jaeger.thrift over Thrift-compact protocol
-      - "6832"   # accept jaeger.thrift over Thrift-binary protocol
-      - "5778"   # serve configs (sampling, etc.) over HTTP
-      - "5779"   # serve configs (sampling, etc.) over gRPC
-      - "16686:16686"  # serve frontend
-      - "4317"   # accept OpenTelemetry Protocol (OTLP) over gRPC
-      - "4318"   # accept OpenTelemetry Protocol (OTLP) over HTTP
-      - "9411"   # Zipkin compatible endpoint (optional)
+      - "3200:3200"  # serve http api (search, TraceQL)
+      - "4317"  # accept OpenTelemetry Protocol (OTLP) over gRPC
+      - "4318"  # accept OpenTelemetry Protocol (OTLP) over HTTP
     networks:
       - spring-lessons
 
@@ -65,6 +64,8 @@ services:
       - TZ=${TZ}
     command:
       - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver  # receive the span metrics of Tempo
+      - --enable-feature=exemplar-storage  # keep the trace ids of the span metrics
     volumes:
       - ./prometheus/prometheus-config.yml:/etc/prometheus/prometheus.yml
     ports:
@@ -92,7 +93,7 @@ services:
     depends_on:
       prometheus:
         condition: service_started
-      jaeger:
+      tempo:
         condition: service_started
       loki:
         condition: service_started
@@ -118,7 +119,7 @@ services:
       - "55679"  # zpages extension
       - "1777"  # pprof extension
     depends_on:
-      jaeger:
+      tempo:
         condition: service_started
     networks:
       - spring-lessons

@@ -155,7 +155,7 @@ services:
     depends_on:
       springdb:
         condition: service_healthy
-      jaeger:
+      tempo:
         condition: service_started
       loki:
         condition: service_started
