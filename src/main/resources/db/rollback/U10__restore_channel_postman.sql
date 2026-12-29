@@ -1,0 +1,2 @@
+-- V10 cannot be undone: it changes the channel POSTMAN to NA, and after it the rows that had POSTMAN cannot be told
+-- apart from the rows that already had NA. Rolling back to V9 keeps every channel as NA.
