@@ -64,7 +64,6 @@ class ItemsServiceTransactionTest {
   }
 
   @Test
-  @SuppressWarnings("unchecked")
   void givenTransactionCommits_whenUpload_thenSendTheMessagesOnlyAfterTheCommit() {
     TransactionTemplate transaction = new TransactionTemplate(this.transactionManager);
 
@@ -79,7 +78,6 @@ class ItemsServiceTransactionTest {
   }
 
   @Test
-  @SuppressWarnings("unchecked")
   void givenTransactionRollsBack_whenUpload_thenSendNothingAndSaveNothing() {
     TransactionTemplate transaction = new TransactionTemplate(this.transactionManager);
 

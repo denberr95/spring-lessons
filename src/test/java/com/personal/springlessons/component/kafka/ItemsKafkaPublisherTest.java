@@ -51,7 +51,7 @@ class ItemsKafkaPublisherTest {
   }
 
   @Test
-  @SuppressWarnings({"unchecked", "rawtypes"})
+  @SuppressWarnings("rawtypes")
   void givenMessages_whenPublish_thenSendEachToTheItemsTopic() {
     when(this.kafkaTemplate.send(any(Message.class)))
         .thenReturn(CompletableFuture.completedFuture(null));
@@ -62,14 +62,13 @@ class ItemsKafkaPublisherTest {
     ArgumentCaptor<Message> captor = ArgumentCaptor.forClass(Message.class);
     verify(this.kafkaTemplate, times(2)).send(captor.capture());
     assertThat(captor.getAllValues())
-        .allSatisfy(sent -> assertThat(sent.getHeaders().get(KafkaHeaders.TOPIC))
-            .isEqualTo(Constants.TOPIC_ITEMS))
+        .allSatisfy(sent -> assertThat(sent.getHeaders()).containsEntry(KafkaHeaders.TOPIC,
+            Constants.TOPIC_ITEMS))
         .extracting(sent -> ((KafkaMessageItemDTO) sent.getPayload()).getBarcode())
         .containsExactly("00000001", "00000002");
   }
 
   @Test
-  @SuppressWarnings("unchecked")
   void givenFirstSendThrows_whenPublish_thenLogItAndStillSendTheOthers(CapturedOutput output) {
     when(this.kafkaTemplate.send(any(Message.class)))
         .thenThrow(new IllegalStateException("kafka error"))
@@ -83,7 +82,6 @@ class ItemsKafkaPublisherTest {
   }
 
   @Test
-  @SuppressWarnings("unchecked")
   void givenDeliveryFails_whenPublish_thenLogIt(CapturedOutput output) {
     CompletableFuture<SendResult<String, KafkaMessageItemDTO>> failed =
         CompletableFuture.failedFuture(new IllegalStateException("broker unavailable"));
@@ -96,7 +94,6 @@ class ItemsKafkaPublisherTest {
   }
 
   @Test
-  @SuppressWarnings("unchecked")
   void givenMessageWithoutOptionalFields_whenPublish_thenSendIt() {
     when(this.kafkaTemplate.send(any(Message.class)))
         .thenReturn(CompletableFuture.completedFuture(null));
