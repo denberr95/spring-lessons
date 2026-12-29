@@ -87,7 +87,7 @@ pre-commit run --hook-stage pre-commit yamllint 2>&1| tail -10
 If the hook passes, the environment is healthy. If it fails with a Python version error, repeat
 step 4 for that hook.
 
-`sqlfluff-fix` rewrites the SQL files it does not accept. To test a new sqlfluff version on every file, first check that `git status --short -- '*.sql'` is empty, then run `pre-commit run sqlfluff-fix --all-files` and look at `git status`. Restore every file it changed with `git checkout -- <file>`: an applied Flyway migration must never change, because Flyway would reject its new checksum. Report any file other than the known `V10__remove_channel_postman.sql` (backlog item B8).
+`sqlfluff-fix` rewrites the SQL files it does not accept. To test a new sqlfluff version on every file, first check that `git status --short -- '*.sql'` is empty, then run `pre-commit run sqlfluff-fix --all-files` and look at `git status`. Restore every file it changed with `git checkout -- <file>`: an applied Flyway migration must never change, because Flyway would reject its new checksum. Report every file it changed: `V10__remove_channel_postman.sql`, which sqlfluff would rewrite, is excluded from the hook in `.pre-commit-config.yaml`.
 
 ### 7. Report
 
