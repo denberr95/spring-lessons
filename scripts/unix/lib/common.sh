@@ -9,7 +9,7 @@ ENV_FILE="./collections/.env"
 COMPOSE_ENV_FILE="./collections/compose-env.yaml"
 COMPOSE_APP_FILE="./collections/compose-app.yaml"
 SETUP_GUIDE="docs/SETUP.md"
-COMPOSE_PROVIDER_GUIDE="$SETUP_GUIDE#use-podman-compose-as-the-compose-provider"
+COMPOSE_PROVIDER_GUIDE="$SETUP_GUIDE#compose-provider"
 
 cd "$ROOT_DIR" || exit 1
 
@@ -67,19 +67,15 @@ require_env_file() {
     fi
 }
 
-# Checks that podman compose runs podman-compose: with docker-compose the project commands fail.
+# Checks that podman compose works: it runs a compose provider, such as docker-compose or podman-compose.
 require_podman_compose() {
     local output
     require_commands podman
     require_env_file
     if ! output="$(podman compose version 2>&1)"; then
         printf '%s\n' "$output" >&2
-        fail "podman compose does not work. See $COMPOSE_PROVIDER_GUIDE."
+        fail "podman compose does not work: it needs a compose provider. See $COMPOSE_PROVIDER_GUIDE."
     fi
-    case "$output" in
-        *"podman-compose version"*) ;;
-        *) fail "podman compose does not use podman-compose. See $COMPOSE_PROVIDER_GUIDE." ;;
-    esac
 }
 
 maven() {
@@ -87,7 +83,7 @@ maven() {
 }
 
 compose() {
-    run_command podman compose --project "$PROJECT_NAME" --env-file "$ENV_FILE" "$@"
+    run_command podman compose --project-name "$PROJECT_NAME" --env-file "$ENV_FILE" "$@"
 }
 
 # Compose commands on the infrastructure services only.
@@ -100,9 +96,11 @@ compose_all() {
     compose --file "$COMPOSE_ENV_FILE" --file "$COMPOSE_APP_FILE" "$@"
 }
 
-# Name of the container that podman-compose creates for a service of the project.
+# Name of the container of a service of the project, empty when it does not exist. The providers name
+# the containers differently, but both set these labels.
 container_name() {
-    printf '%s_%s_1' "$PROJECT_NAME" "$1"
+    podman ps --all --format '{{.Names}}' --filter "label=com.docker.compose.project=$PROJECT_NAME" \
+        --filter "label=com.docker.compose.service=$1" 2>/dev/null | head -n 1 || true
 }
 
 # Prints the value of a key of collections/.env.
@@ -122,10 +120,13 @@ wait_for_healthy() {
     shift
     deadline=$((SECONDS + timeout_seconds))
     for service in "$@"; do
-        container="$(container_name "$service")"
         log_info "Waiting for $service to become healthy"
         while true; do
-            status="$(podman inspect --format '{{.State.Health.Status}}' "$container" 2>/dev/null || true)"
+            container="$(container_name "$service")"
+            status=""
+            if [ -n "$container" ]; then
+                status="$(podman inspect --format '{{.State.Health.Status}}' "$container" 2>/dev/null || true)"
+            fi
             case "$status" in
                 healthy)
                     log_info "$service is healthy"
@@ -136,6 +137,9 @@ wait_for_healthy() {
                     ;;
             esac
             if [ "$SECONDS" -ge "$deadline" ]; then
+                if [ -z "$container" ]; then
+                    fail "$service has no container after ${timeout_seconds}s"
+                fi
                 fail "$service is not healthy after ${timeout_seconds}s. Read its logs with: podman logs $container"
             fi
             sleep 3
@@ -149,7 +153,7 @@ warn_if_infra_down() {
     if ! command -v podman >/dev/null 2>&1; then
         return 0
     fi
-    running="$(podman ps --quiet --filter "label=io.podman.compose.project=$PROJECT_NAME" --filter status=running 2>/dev/null || true)"
+    running="$(podman ps --quiet --filter "label=com.docker.compose.project=$PROJECT_NAME" --filter status=running 2>/dev/null || true)"
     if [ -z "$running" ]; then
         log_warn "The local infrastructure is not running: start it with ./dev.sh infra up"
     fi

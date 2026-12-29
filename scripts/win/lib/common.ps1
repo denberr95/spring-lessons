@@ -12,7 +12,7 @@ $EnvFile = './collections/.env'
 $ComposeEnvFile = './collections/compose-env.yaml'
 $ComposeAppFile = './collections/compose-app.yaml'
 $SetupGuide = 'docs/SETUP.md'
-$ComposeProviderGuide = "$SetupGuide#use-podman-compose-as-the-compose-provider"
+$ComposeProviderGuide = "$SetupGuide#compose-provider"
 $HelpArguments = @('help', '-h', '--help')
 
 function Write-Info([string]$Message) {
@@ -100,7 +100,7 @@ function Assert-EnvFile {
     }
 }
 
-# Checks that podman compose runs podman-compose: with docker-compose the project commands fail.
+# Checks that podman compose works: it runs a compose provider, such as docker-compose or podman-compose.
 function Assert-PodmanCompose {
     Assert-Command 'podman'
     Assert-EnvFile
@@ -110,10 +110,7 @@ function Assert-PodmanCompose {
     $ErrorActionPreference = 'Stop'
     if ($exitCode -ne 0) {
         [Console]::Error.WriteLine($output.TrimEnd())
-        Exit-WithError "podman compose does not work. See $ComposeProviderGuide."
-    }
-    if (-not $output.Contains('podman-compose version')) {
-        Exit-WithError "podman compose does not use podman-compose. See $ComposeProviderGuide."
+        Exit-WithError "podman compose does not work: it needs a compose provider. See $ComposeProviderGuide."
     }
 }
 
@@ -122,7 +119,7 @@ function Invoke-Maven([string[]]$Arguments = @()) {
 }
 
 function Invoke-Compose([string[]]$Arguments) {
-    Invoke-Logged 'podman' (@('compose', '--project', $ProjectName, '--env-file', $EnvFile) + $Arguments)
+    Invoke-Logged 'podman' (@('compose', '--project-name', $ProjectName, '--env-file', $EnvFile) + $Arguments)
 }
 
 # Compose commands on the infrastructure services only.
@@ -135,9 +132,11 @@ function Invoke-ComposeAll([string[]]$Arguments) {
     Invoke-Compose (@('--file', $ComposeEnvFile, '--file', $ComposeAppFile) + $Arguments)
 }
 
-# Name of the container that podman-compose creates for a service of the project.
+# Name of the container of a service of the project, empty when it does not exist. The providers name
+# the containers differently, but both set these labels.
 function Get-ContainerName([string]$Service) {
-    return "${ProjectName}_${Service}_1"
+    $names = Get-CommandOutput 'podman' @('ps', '--all', '--format', '{{.Names}}', '--filter', "label=com.docker.compose.project=$ProjectName", '--filter', "label=com.docker.compose.service=$Service")
+    return @($names -split "`n")[0]
 }
 
 # Returns the value of a key of collections/.env.
@@ -158,10 +157,13 @@ function Get-EnvValue([string]$Key) {
 function Wait-Healthy([string[]]$Services, [int]$TimeoutSeconds) {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     foreach ($service in $Services) {
-        $container = Get-ContainerName $service
         Write-Info "Waiting for $service to become healthy"
         while ($true) {
-            $status = Get-CommandOutput 'podman' @('inspect', '--format', '{{.State.Health.Status}}', $container)
+            $container = Get-ContainerName $service
+            $status = ''
+            if ($container) {
+                $status = Get-CommandOutput 'podman' @('inspect', '--format', '{{.State.Health.Status}}', $container)
+            }
             if ($status -ceq 'healthy') {
                 Write-Info "$service is healthy"
                 break
@@ -170,6 +172,9 @@ function Wait-Healthy([string[]]$Services, [int]$TimeoutSeconds) {
                 Exit-WithError "$service is unhealthy. Read its logs with: podman logs $container"
             }
             if ((Get-Date) -ge $deadline) {
+                if (-not $container) {
+                    Exit-WithError "$service has no container after ${TimeoutSeconds}s"
+                }
                 Exit-WithError "$service is not healthy after ${TimeoutSeconds}s. Read its logs with: podman logs $container"
             }
             Start-Sleep -Seconds 3
@@ -182,7 +187,7 @@ function Write-InfraWarning {
     if (-not (Test-CommandExists 'podman')) {
         return
     }
-    $running = Get-CommandOutput 'podman' @('ps', '--quiet', '--filter', "label=io.podman.compose.project=$ProjectName", '--filter', 'status=running')
+    $running = Get-CommandOutput 'podman' @('ps', '--quiet', '--filter', "label=com.docker.compose.project=$ProjectName", '--filter', 'status=running')
     if ([string]::IsNullOrEmpty($running)) {
         Write-Warn 'The local infrastructure is not running: start it with .\dev.ps1 infra up'
     }
