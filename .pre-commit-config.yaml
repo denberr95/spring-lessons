@@ -94,6 +94,8 @@ repos:
    hooks:
     - id: sqlfluff-fix
       name: Format SQL files
+      # V10 is already applied: reformatting it would change its Flyway checksum.
+      exclude: '^src/main/resources/db/migration/V10__remove_channel_postman\.sql$'
       args:
        - --config=.sqlfluff.toml
        - --verbose
