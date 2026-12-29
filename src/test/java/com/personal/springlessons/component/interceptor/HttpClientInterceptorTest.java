@@ -1,9 +1,12 @@
 package com.personal.springlessons.component.interceptor;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -43,5 +46,28 @@ class HttpClientInterceptorTest {
     ClientHttpResponse result = this.interceptor.intercept(request, body, (req, bd) -> response);
 
     assertNotNull(result);
+  }
+
+  @Test
+  void givenJsonOnManyLines_whenCompactBody_thenOneLineWithoutSpacesAroundDelimiters() {
+    String body = """
+        {
+        \t"name" : "Dune Messiah" ,
+          "pages" : [ 1 , 2 ]
+        }
+        """;
+
+    assertEquals("{\"name\":\"Dune Messiah\",\"pages\":[1,2]}",
+        HttpClientInterceptor.compactBody(body));
+  }
+
+  @Test
+  void givenLongRunOfSpacesWithoutDelimiter_whenCompactBody_thenLinearTime() {
+    String body = "a" + " ".repeat(200_000) + "b";
+
+    String result = assertTimeoutPreemptively(Duration.ofSeconds(2),
+        () -> HttpClientInterceptor.compactBody(body));
+
+    assertEquals(body, result);
   }
 }
