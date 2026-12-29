@@ -26,6 +26,8 @@ I codici non cambiano quando un punto viene risolto e tolto, quindi nella numera
 
 | ID | Problema | Impatto | Lavoro |
 | --- | --- | --- | --- |
+| [M10](#m10-il-download-csv-non-si-può-ricaricare-con-lupload) | Il download CSV non si può ricaricare con l'upload | Export e import dei libri incompatibili, anche tramite MCP | Piccolo |
+| [M11](#m11-il-filtro-di-log-http-scrive-i-token-nei-log) | Il filtro di log HTTP scrive i token nei log | Token di accesso validi leggibili nei log e in Loki | Piccolo |
 | [L13](#l13-un-handler-generico-delle-eccezioni-trasformerebbe-i-403-in-500) | Un handler generico delle eccezioni trasformerebbe i 403 in 500 | Rifiuti di autorizzazione restituiti come errori interni | Piccolo |
 
 ---
@@ -38,7 +40,29 @@ Nessun punto aperto.
 
 ## Media priorità
 
-Nessun punto aperto.
+### M10. Il download CSV non si può ricaricare con l'upload
+
+**Dove:** [BooksService.java:203](../src/main/java/com/personal/springlessons/service/books/BooksService.java#L203), [BooksService.java:270](../src/main/java/com/personal/springlessons/service/books/BooksService.java#L270), [application.properties:141](../src/main/resources/application.properties#L141), [compose-app.yaml:128](../collections/compose-app.yaml#L128)
+
+**Problema.** Emerso provando la risorsa MCP `books://csv` con il tool `import_books_csv`. `download()` passa a `StatefulBeanToCsvBuilder` un `CSVWriter` creato con le impostazioni di default: con un `ICSVWriter` opencsv ignora `withSeparator` e `withQuotechar`, quindi il file usa `,` e non `app-config.csv-metadata.column-separator` (`;`). In più, in locale `apply-all-quotes=false` scrive i valori senza virgolette, mentre l'upload legge con `strict-quote=true`, che ignora i caratteri fuori dalle virgolette (`'`). Un file scaricato da `GET /books/download` (o letto da `books://csv`) quindi non si può ricaricare: `POST /books/upload` legge ogni riga come vuota, non importa nulla e risponde comunque con successo. Nel container `APP_CONFIG_CSV_METADATA_APPLY_ALL_QUOTES=true`, quindi le due configurazioni si comportano già in modo diverso.
+
+**Soluzione.**
+
+1. Creare il writer con `new CSVWriterBuilder(writer).withSeparator(...).withQuoteChar(...)`, oppure passare a `StatefulBeanToCsvBuilder` l'`OutputStreamWriter`, così valgono le impostazioni configurate.
+2. Portare `app-config.csv-metadata.apply-all-quotes` a `true` anche in `application.properties` e nelle proprietà dei test, come nel container: con `strict-quote=true` ogni valore deve stare tra virgolette.
+3. Facoltativo: far rispondere `POST /books/upload` con 400 quando il file non contiene nessun libro, come fa già il tool `import_books_csv`.
+
+**Verifica.** Un test che scarica i libri, li cancella e ricarica il file scaricato: i libri tornano tutti. Il contenuto del download inizia con `'GENRE';'NAME';'NUMBER_OF_PAGES';'PUBLICATION_DATE'`.
+
+### M11. Il filtro di log HTTP scrive i token nei log
+
+**Dove:** [HttpServerLoggingFilter.java:92](../src/main/java/com/personal/springlessons/component/filter/HttpServerLoggingFilter.java#L92), [HttpServerLoggingFilter.java:158](../src/main/java/com/personal/springlessons/component/filter/HttpServerLoggingFilter.java#L158), [compose-app.yaml:139](../collections/compose-app.yaml#L139)
+
+**Problema.** Emerso leggendo il log della build. `HttpServerLoggingFilter` scrive tutti gli header della richiesta con il loro valore, compreso `Authorization`: il token JWT finisce intero nel log. Nel container il filtro è attivo (`APP_CONFIG_LOGGING_FILTER_ENABLE_HTTP_SERVER=true`), quindi i token delle chiamate REST e MCP arrivano anche in Loki, dove chi legge i log può riusarli finché non scadono (5 minuti). Lo stesso vale per `Cookie` e `Proxy-Authorization`, e per `Set-Cookie` tra gli header della risposta. In locale il filtro è spento, nei test è acceso.
+
+**Soluzione.** In `getHeadersAsString` sostituire il valore degli header sensibili (`Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`) con un segnaposto, per esempio `Bearer ***` per i token, con il confronto dei nomi senza distinzione tra maiuscole e minuscole.
+
+**Verifica.** Un test di `HttpServerLoggingFilterTest` con una richiesta che ha `Authorization: Bearer <token>`: il log contiene l'header ma non il token.
 
 ---
 
@@ -46,7 +70,7 @@ Nessun punto aperto.
 
 ### L13. Un handler generico delle eccezioni trasformerebbe i 403 in 500
 
-**Dove:** [CommonRestControllerAdvice.java:51](../src/main/java/com/personal/springlessons/controller/CommonRestControllerAdvice.java#L51), [SecurityConfig.java:25](../src/main/java/com/personal/springlessons/config/SecurityConfig.java#L25)
+**Dove:** [CommonRestControllerAdvice.java:51](../src/main/java/com/personal/springlessons/controller/CommonRestControllerAdvice.java#L51), [SecurityConfig.java:140](../src/main/java/com/personal/springlessons/config/SecurityConfig.java#L140)
 
 **Problema.** Quando un `@PreAuthorize` rifiuta una richiesta, il controller solleva una `AccessDeniedException`. Oggi nessun `@ExceptionHandler` la intercetta, quindi arriva a Spring Security, che risponde 403 tramite `CustomAccessDeniedHandler`. Se in `CommonRestControllerAdvice` si aggiunge un `@ExceptionHandler(Exception.class)` generico, quell'handler intercetta anche la `AccessDeniedException` e risponde 500. I test che si aspettano 403 ([BooksRestControllerTest.java:161](../src/test/java/com/personal/springlessons/controller/books/BooksRestControllerTest.java#L161), [ItemsRestControllerTest.java:169](../src/test/java/com/personal/springlessons/controller/items/ItemsRestControllerTest.java#L169)) se ne accorgerebbero, ma solo dopo la modifica.
 
@@ -73,6 +97,8 @@ Nessun punto aperto.
 
 ## Ordine consigliato
 
-1. L13: correzione piccola.
+1. M11: correzione piccola, toglie i token dai log.
+2. M10: correzione piccola, rende compatibili export e import dei libri.
+3. L13: correzione piccola.
 
 Ogni correzione va accompagnata dal test indicato nella sua verifica.
