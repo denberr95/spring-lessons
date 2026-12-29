@@ -4,7 +4,7 @@ default_language_version:
  node: system
 repos:
  - repo: https://github.com/compilerla/conventional-pre-commit
-   rev: v4.4.0
+   rev: v4.5.0
    hooks:
     - id: conventional-pre-commit
       stages: [commit-msg]
@@ -42,13 +42,13 @@ repos:
        - --no-sort-keys
        - --indent=4
  - repo: https://github.com/igorshubovych/markdownlint-cli
-   rev: v0.49.1
+   rev: v0.50.1
    hooks:
     - id: markdownlint
       args:
        - --config=.markdownlint.yaml
  - repo: https://github.com/adrienverge/yamllint.git
-   rev: v1.37.1
+   rev: v1.38.0
    hooks:
     - id: yamllint
       args:
@@ -74,11 +74,11 @@ repos:
       entry: podman compose --file ./collections/compose-env.yaml --file ./collections/compose-app.yaml config
       pass_filenames: false
  - repo: https://github.com/hadolint/hadolint
-   rev: v2.17.0
+   rev: v2.18.0
    hooks:
     - id: hadolint
       name: Hadolint
-      entry: podman run --rm --interactive --volume ./:/mnt:ro ghcr.io/hadolint/hadolint:v2.17.0 hadolint --config /mnt/.hadolint.yaml /mnt/Containerfile
+      entry: podman run --rm --interactive --volume ./:/mnt:ro ghcr.io/hadolint/hadolint:v2.18.0 hadolint --config /mnt/.hadolint.yaml /mnt/Containerfile
       pass_filenames: false
       language: system
  - repo: https://github.com/koalaman/shellcheck-precommit
@@ -90,7 +90,7 @@ repos:
       files: '\.sh$'
       language: system
  - repo: https://github.com/sqlfluff/sqlfluff
-   rev: 4.1.0
+   rev: 4.6.1
    hooks:
     - id: sqlfluff-fix
       name: Format SQL files
