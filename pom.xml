@@ -24,6 +24,7 @@
         <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
         <jaxb2-maven-plugin.version>4.3.1</jaxb2-maven-plugin.version>
         <xmlschema-core.version>2.3.3</xmlschema-core.version>
+        <shedlock.version>7.13.0</shedlock.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -70,6 +71,16 @@
         <dependency>
             <groupId>org.springframework.data</groupId>
             <artifactId>spring-data-envers</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-spring</artifactId>
+            <version>${shedlock.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-provider-jdbc-template</artifactId>
+            <version>${shedlock.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
