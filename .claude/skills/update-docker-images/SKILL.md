@@ -85,18 +85,10 @@ If a tag could not be resolved (API error, no matching tag), mark it as `⚠ ski
 If the user asks to verify, or if there were significant version jumps, run:
 
 ```bash
-podman compose --project spring-lessons --env-file ./collections/.env \
-  --file ./collections/compose-env.yaml up --force-recreate --remove-orphans --detach
+./dev.sh infra up
 ```
 
-Then wait for the health checks on `springdb`, `kafka`, and `keycloak` to resolve:
-
-```bash
-until podman inspect spring-lessons_<service>_1 --format '{{.State.Health.Status}}' \
-  2>/dev/null | grep -qE "healthy|unhealthy"; do sleep 3; done
-```
-
-Report the final health status of all containers.
+It recreates the containers and waits, for 5 minutes at most, until `springdb`, `kafka` and `keycloak` are healthy; it fails when one of them is unhealthy. Then list the containers with `./dev.sh infra status` and report the final health status of all containers.
 
 ## What not to change
 

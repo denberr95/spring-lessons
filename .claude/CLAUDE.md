@@ -62,7 +62,7 @@ The application reads `collections/.env` by itself (`spring.config.import` in `a
 
 ### Local Infrastructure
 
-- **Prerequisite:** `podman compose` must run with the podman-compose provider, never docker-compose. Check with `podman compose version`; see [Use podman-compose as the compose provider](../docs/SETUP.md#use-podman-compose-as-the-compose-provider). The scripts check it before every compose command.
+- **Prerequisite:** the compose commands are always `podman compose`, never bare `docker-compose` or `podman-compose`. Podman chooses the provider (docker-compose or podman-compose), and the scripts work with both: they find the containers by the Compose labels, never by name. See [Compose provider](../docs/SETUP.md#compose-provider).
 - **Start and wait for the health checks:** `./dev.sh infra up`
 - **Stop and keep the data:** `./dev.sh infra stop`
 - **Remove containers, network and volumes of the project:** `./dev.sh infra down` (exports the Keycloak realm first; add `--skip-export` to skip it). It never touches containers, images or volumes of other projects.

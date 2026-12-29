@@ -26,20 +26,20 @@ The Maven Enforcer Plugin checks both versions in the `validate` phase, so an ol
 | Tool | Used for |
 | --- | --- |
 | Podman, with the `podman compose` command | Containers of the local infrastructure and of the application |
-| podman-compose | Provider that runs the `podman compose` commands |
+| A compose provider: docker-compose or podman-compose | Runs the `podman compose` commands, see [Compose provider](#compose-provider) |
 | pre-commit | Git hooks: formatting, linting and Conventional Commits messages |
 | Node.js | The markdownlint pre-commit hook |
 | Bash 3.2 or later (Linux, macOS), Windows PowerShell 5.1 or PowerShell 7 (Windows) | The [development scripts](#development-scripts) |
 
-This setup was verified with Podman 6.2.0, podman-compose 1.6.0, pre-commit 4.3.0 and Node.js 26.
+This setup was verified with Podman 6.2.0, Docker Compose 5.8.1, podman-compose 1.6.0, pre-commit 4.3.0 and Node.js 26.
 
 ### Install the tools
 
 - **Podman:** use the installer for your operating system from <https://podman.io/docs/installation>. On macOS and Windows, also create and start the Podman virtual machine with `podman machine init` and `podman machine start`.
-- **podman-compose and pre-commit:** they are Python tools. Install them with [pipx](https://pipx.pypa.io), which puts each tool in its own environment and its command on the `PATH`, instead of a global `pip install`:
+- **Compose provider:** `podman compose` needs docker-compose or podman-compose. If you already have one of them, for example docker-compose installed by Podman Desktop or Docker, there is nothing to install. Otherwise install podman-compose with [pipx](https://pipx.pypa.io), as below for pre-commit.
+- **pre-commit:** it is a Python tool. Install it with [pipx](https://pipx.pypa.io), which puts each tool in its own environment and its command on the `PATH`, instead of a global `pip install`:
 
   ```bash
-  pipx install podman-compose
   pipx install pre-commit
   pipx ensurepath
   ```
@@ -55,20 +55,13 @@ Then install the Git hooks from the repository root. The configuration sets `def
 
 On Windows run `.\dev.ps1 hooks install`. Both run `pre-commit install`.
 
-### Use podman-compose as the compose provider
+### Compose provider
 
-`podman compose` runs an external compose provider. When none is configured, Podman tries `docker-compose` first and uses it whenever it is installed, even if podman-compose is on the `PATH`. The project commands need podman-compose: with docker-compose they fail with `unknown flag: --project`.
+`podman compose` runs an external compose provider. Podman uses the provider set in `PODMAN_COMPOSE_PROVIDER` or in `compose_providers` of `containers.conf`; otherwise it tries docker-compose first, then podman-compose. The first line of `podman compose version` names the provider, as in `Executing external compose provider "/usr/local/bin/docker-compose"`.
 
-Set the provider in your user `containers.conf`, which is `~/.config/containers/containers.conf` on Linux and macOS and `%APPDATA%\containers\containers.conf` on Windows. If the file already has an `[engine]` section, add the key to that section instead of repeating it.
+The development scripts and the pre-commit hooks work with both providers, so no configuration is needed. The scripts stop with a link to this section only when `podman compose` does not work, for example because no provider is installed.
 
-```toml
-[engine]
-compose_providers = ["podman-compose"]
-```
-
-The setting applies to the terminal, the development scripts, the IDEs and the pre-commit hooks. As an alternative, export `PODMAN_COMPOSE_PROVIDER=podman-compose`, which applies only to the shells and applications that inherit the variable.
-
-To check the provider, run `podman compose version`: the first line of the output names it, as in `Executing external compose provider ".../podman-compose"`. The development scripts run the same check before every compose command, and stop with a link to this section when the provider is not podman-compose.
+The two providers name the containers differently, for example `spring-lessons-keycloak-1` with docker-compose and `spring-lessons_keycloak_1` with podman-compose, and neither manages the containers and the network created by the other. If you change provider, first remove the containers with the previous one, for example with `./dev.sh infra down`. The `keycloak-data` volume has the same name with both providers.
 
 ## Local Environment
 
