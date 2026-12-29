@@ -26,11 +26,18 @@ public final class Constants {
   public static final String SPAN_KEY_ID_ACCOUNT = "id.account";
   public static final String SPAN_KEY_PAGE_NUMBER = "page.number";
   public static final String SPAN_KEY_PAGE_SIZE = "page.size";
+  public static final String SPAN_KEY_HISTORY_CUTOFF = "history.cutoff";
+  public static final String SPAN_KEY_TOTAL_REVISIONS = "total.revisions";
 
   // Database schemas
   public static final String DB_SCHEMA_SPRING_APP = "SPRING_APP";
   public static final String DB_SCHEMA_HISTORY = "HISTORY";
   public static final String DB_CONSTRAINT_UK_BOOKS = "uk_books_name_pub_date_pages";
+  public static final String DB_TABLE_SHEDLOCK = DB_SCHEMA_SPRING_APP + ".shedlock";
+
+  // Scheduled tasks: ShedLock keeps one row per lock name in DB_TABLE_SHEDLOCK.
+  public static final String SCHEDULER_DEFAULT_LOCK_AT_MOST_FOR = "10m";
+  public static final String LOCK_HISTORY_RETENTION = "history-retention";
 
   // Kafka Topics
   public static final String TOPIC_ITEMS = "topic-items";

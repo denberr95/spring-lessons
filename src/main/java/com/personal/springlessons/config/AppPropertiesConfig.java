@@ -1,6 +1,7 @@
 package com.personal.springlessons.config;
 
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 
@@ -35,6 +36,8 @@ public final class AppPropertiesConfig {
   @NotNull(message = "API Client properties cannot be null") @Valid private ApiClient apiClient;
 
   @NotNull(message = "Logging Filter properties cannot be null") @Valid private LoggingFilter loggingFilter;
+
+  @NotNull(message = "History Retention properties cannot be null") @Valid private HistoryRetention historyRetention;
 
   public String getBaseDir() {
     return this.baseDir;
@@ -76,6 +79,14 @@ public final class AppPropertiesConfig {
     this.loggingFilter = loggingFilter;
   }
 
+  public HistoryRetention getHistoryRetention() {
+    return this.historyRetention;
+  }
+
+  public void setHistoryRetention(HistoryRetention historyRetention) {
+    this.historyRetention = historyRetention;
+  }
+
   @Override
   public boolean equals(Object o) {
     if (this == o)
@@ -86,20 +97,22 @@ public final class AppPropertiesConfig {
         && Objects.equals(this.apiDocumentation, that.apiDocumentation)
         && Objects.equals(this.csvMetadata, that.csvMetadata)
         && Objects.equals(this.apiClient, that.apiClient)
-        && Objects.equals(this.loggingFilter, that.loggingFilter);
+        && Objects.equals(this.loggingFilter, that.loggingFilter)
+        && Objects.equals(this.historyRetention, that.historyRetention);
   }
 
   @Override
   public int hashCode() {
     return Objects.hash(this.baseDir, this.apiDocumentation, this.csvMetadata, this.apiClient,
-        this.loggingFilter);
+        this.loggingFilter, this.historyRetention);
   }
 
   @Override
   public String toString() {
     return "AppPropertiesConfig{" + "baseDir='" + this.baseDir + '\'' + ", apiDocumentation="
         + this.apiDocumentation + ", csvMetadata=" + this.csvMetadata + ", apiClient="
-        + this.apiClient + ", loggingFilter=" + this.loggingFilter + '}';
+        + this.apiClient + ", loggingFilter=" + this.loggingFilter + ", historyRetention="
+        + this.historyRetention + '}';
   }
 
   @Validated
@@ -422,6 +435,81 @@ public final class AppPropertiesConfig {
     public String toString() {
       return "LoggingFilter{" + "enableHttpServer=" + this.enableHttpServer + ", excludePath="
           + this.excludePath + '}';
+    }
+  }
+
+  /**
+   * Retention of the Envers history. The scheduled job reads cron and lock durations through
+   * property placeholders in its annotations: these fields validate them at startup.
+   */
+  @Validated
+  public static final class HistoryRetention {
+
+    /** Spring cron expression of the job; "-" disables it. */
+    @NotBlank(message = "History retention cron property cannot be null or empty") private String cron;
+
+    /** Revisions older than this age are deleted, with their audit rows. */
+    @NotNull(message = "History retention max age property cannot be null") private Duration maxAge;
+
+    /** Safety net: the lock is released after this time even if the node dies while running. */
+    @NotNull(message = "History retention lock at most for property cannot be null") private Duration lockAtMostFor;
+
+    /** Minimum time the lock is held, against nodes whose clocks differ. */
+    @NotNull(message = "History retention lock at least for property cannot be null") private Duration lockAtLeastFor;
+
+    public String getCron() {
+      return this.cron;
+    }
+
+    public void setCron(String cron) {
+      this.cron = cron;
+    }
+
+    public Duration getMaxAge() {
+      return this.maxAge;
+    }
+
+    public void setMaxAge(Duration maxAge) {
+      this.maxAge = maxAge;
+    }
+
+    public Duration getLockAtMostFor() {
+      return this.lockAtMostFor;
+    }
+
+    public void setLockAtMostFor(Duration lockAtMostFor) {
+      this.lockAtMostFor = lockAtMostFor;
+    }
+
+    public Duration getLockAtLeastFor() {
+      return this.lockAtLeastFor;
+    }
+
+    public void setLockAtLeastFor(Duration lockAtLeastFor) {
+      this.lockAtLeastFor = lockAtLeastFor;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+      if (this == o)
+        return true;
+      if (!(o instanceof HistoryRetention that))
+        return false;
+      return Objects.equals(this.cron, that.cron) && Objects.equals(this.maxAge, that.maxAge)
+          && Objects.equals(this.lockAtMostFor, that.lockAtMostFor)
+          && Objects.equals(this.lockAtLeastFor, that.lockAtLeastFor);
+    }
+
+    @Override
+    public int hashCode() {
+      return Objects.hash(this.cron, this.maxAge, this.lockAtMostFor, this.lockAtLeastFor);
+    }
+
+    @Override
+    public String toString() {
+      return "HistoryRetention{" + "cron='" + this.cron + '\'' + ", maxAge=" + this.maxAge
+          + ", lockAtMostFor=" + this.lockAtMostFor + ", lockAtLeastFor=" + this.lockAtLeastFor
+          + '}';
     }
   }
 
