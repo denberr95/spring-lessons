@@ -599,7 +599,8 @@
                     "containerId": "23656b30-6f40-4aa8-b4c6-e175358363ae",
                     "attributes": {}
                 }
-            ]
+            ],
+            "client-id-mcp": []
         }
     },
     "groups": [],
@@ -880,7 +881,8 @@
                 "profile",
                 "roles",
                 "basic",
-                "email"
+                "email",
+                "kc-admin-api"
             ],
             "optionalClientScopes": [
                 "address",
@@ -1545,7 +1547,8 @@
                 "profile",
                 "roles",
                 "basic",
-                "email"
+                "email",
+                "kc-admin-api"
             ],
             "optionalClientScopes": [
                 "address",
@@ -1553,6 +1556,63 @@
                 "offline_access",
                 "organization",
                 "microprofile-jwt"
+            ]
+        },
+        {
+            "id": "adefd675-f019-4cf0-b3c4-761c5c5c8880",
+            "clientId": "client-id-mcp",
+            "name": "MCP clients",
+            "description": "Public client of the MCP clients, such as Claude Code and MCP Inspector: authorization code flow with PKCE, on behalf of a user of the realm",
+            "surrogateAuthRequired": false,
+            "enabled": true,
+            "alwaysDisplayInConsole": false,
+            "clientAuthenticatorType": "client-secret",
+            "redirectUris": [
+                "http://127.0.0.1:8090/*",
+                "http://localhost:8090/*",
+                "http://localhost:6274/*"
+            ],
+            "webOrigins": [
+                "http://localhost:6274"
+            ],
+            "notBefore": 0,
+            "bearerOnly": false,
+            "consentRequired": false,
+            "standardFlowEnabled": true,
+            "implicitFlowEnabled": false,
+            "directAccessGrantsEnabled": false,
+            "serviceAccountsEnabled": false,
+            "publicClient": true,
+            "frontchannelLogout": true,
+            "protocol": "openid-connect",
+            "attributes": {
+                "realm_client": "false",
+                "standard.token.exchange.enabled": "false",
+                "post.logout.redirect.uris": "+",
+                "oauth2.device.authorization.grant.enabled": "false",
+                "pkce.code.challenge.method": "S256"
+            },
+            "authenticationFlowBindingOverrides": {},
+            "fullScopeAllowed": false,
+            "nodeReRegistrationTimeout": 0,
+            "defaultClientScopes": [
+                "books:upload",
+                "items:get",
+                "books:save",
+                "profile",
+                "roles",
+                "books:get",
+                "books:delete",
+                "web-origins",
+                "acr",
+                "items:upload",
+                "items:delete",
+                "books:download",
+                "books:update",
+                "basic"
+            ],
+            "optionalClientScopes": [
+                "offline_access"
             ]
         }
     ],
@@ -1643,9 +1703,7 @@
             "protocol": "openid-connect",
             "attributes": {
                 "include.in.token.scope": "true",
-                "display.on.consent.screen": "true",
-                "gui.order": "",
-                "consent.screen.text": ""
+                "display.on.consent.screen": "true"
             }
         },
         {
@@ -1655,9 +1713,7 @@
             "protocol": "openid-connect",
             "attributes": {
                 "include.in.token.scope": "true",
-                "display.on.consent.screen": "true",
-                "gui.order": "",
-                "consent.screen.text": ""
+                "display.on.consent.screen": "true"
             }
         },
         {
@@ -1712,9 +1768,7 @@
             "protocol": "openid-connect",
             "attributes": {
                 "include.in.token.scope": "true",
-                "display.on.consent.screen": "true",
-                "gui.order": "",
-                "consent.screen.text": ""
+                "display.on.consent.screen": "true"
             }
         },
         {
@@ -1753,9 +1807,7 @@
             "protocol": "openid-connect",
             "attributes": {
                 "include.in.token.scope": "true",
-                "display.on.consent.screen": "true",
-                "gui.order": "",
-                "consent.screen.text": ""
+                "display.on.consent.screen": "true"
             }
         },
         {
@@ -1765,7 +1817,6 @@
             "protocol": "openid-connect",
             "attributes": {
                 "include.in.token.scope": "false",
-                "consent.screen.text": "",
                 "display.on.consent.screen": "false"
             },
             "protocolMappers": [
@@ -1849,9 +1900,7 @@
             "protocol": "openid-connect",
             "attributes": {
                 "include.in.token.scope": "true",
-                "display.on.consent.screen": "true",
-                "gui.order": "",
-                "consent.screen.text": ""
+                "display.on.consent.screen": "true"
             }
         },
         {
@@ -1861,9 +1910,7 @@
             "protocol": "openid-connect",
             "attributes": {
                 "include.in.token.scope": "true",
-                "display.on.consent.screen": "true",
-                "gui.order": "",
-                "consent.screen.text": ""
+                "display.on.consent.screen": "true"
             }
         },
         {
@@ -2107,9 +2154,7 @@
             "protocol": "openid-connect",
             "attributes": {
                 "include.in.token.scope": "true",
-                "display.on.consent.screen": "true",
-                "gui.order": "",
-                "consent.screen.text": ""
+                "display.on.consent.screen": "true"
             }
         },
         {
@@ -2350,9 +2395,7 @@
             "protocol": "openid-connect",
             "attributes": {
                 "include.in.token.scope": "true",
-                "display.on.consent.screen": "true",
-                "gui.order": "",
-                "consent.screen.text": ""
+                "display.on.consent.screen": "true"
             }
         },
         {
@@ -2362,10 +2405,32 @@
             "protocol": "openid-connect",
             "attributes": {
                 "include.in.token.scope": "true",
-                "display.on.consent.screen": "true",
-                "gui.order": "",
-                "consent.screen.text": ""
+                "display.on.consent.screen": "true"
             }
+        },
+        {
+            "id": "aa4c9c89-66a4-4e1c-a67a-f8e9f3482aa7",
+            "name": "kc-admin-api",
+            "description": "Grants access to the Keycloak Admin REST API by adding its required audience to the token",
+            "protocol": "openid-connect",
+            "attributes": {
+                "include.in.token.scope": "true",
+                "display.on.consent.screen": "false"
+            },
+            "protocolMappers": [
+                {
+                    "id": "95f33e12-22ad-4a03-894a-b2960a2e4642",
+                    "name": "admin-api-audience",
+                    "protocol": "openid-connect",
+                    "protocolMapper": "oidc-admin-api-audience-mapper",
+                    "consentRequired": false,
+                    "config": {
+                        "lightweight.claim": "true",
+                        "introspection.token.claim": "true",
+                        "access.token.claim": "true"
+                    }
+                }
+            ]
         }
     ],
     "defaultDefaultClientScopes": [
@@ -2511,6 +2576,30 @@
                         "true"
                     ]
                 }
+            },
+            {
+                "id": "5c19b25a-83f4-4aca-9141-1f7150055f4e",
+                "name": "Default Roles Disabled",
+                "providerId": "default-roles",
+                "subType": "authenticated",
+                "subComponents": {},
+                "config": {}
+            },
+            {
+                "id": "0e8ba06e-5b3f-4121-9bc4-934aa949d5db",
+                "name": "Default Roles Disabled",
+                "providerId": "default-roles",
+                "subType": "anonymous",
+                "subComponents": {},
+                "config": {}
+            },
+            {
+                "id": "55dc5e40-3356-4eaf-858c-d27649a99053",
+                "name": "Full Scope Disabled",
+                "providerId": "scope",
+                "subType": "authenticated",
+                "subComponents": {},
+                "config": {}
             }
         ],
         "org.keycloak.userprofile.UserProfileProvider": [
@@ -3281,7 +3370,7 @@
         "clientSessionMaxLifespan": "0",
         "scimApiEnabled": "false"
     },
-    "keycloakVersion": "26.7.1",
+    "keycloakVersion": "26.8.4",
     "userManagedAccessAllowed": false,
     "organizationsEnabled": false,
     "verifiableCredentialsEnabled": false,
