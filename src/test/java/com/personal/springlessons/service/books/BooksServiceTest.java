@@ -263,6 +263,44 @@ class BooksServiceTest {
   }
 
   @Test
+  void givenCsvContent_whenUploadText_thenReturnTheImportedBooks() {
+    String csv = """
+        'NAME';'NUMBER_OF_PAGES';'PUBLICATION_DATE';'GENRE'
+        'Text Book One';'10';'2024-01-01';'NOIR'
+        'Text Book Two';'20';'2024-01-01';'fantasy'
+        """;
+
+    assertEquals(2, this.booksService.upload(Channel.MCP, "books.csv", csv));
+    assertEquals(2, this.booksRepository.count());
+  }
+
+  @Test
+  void givenCsvContentInAnotherFormat_whenUploadText_thenImportNoBook() {
+    // Without the quote character every value reads as empty, so every row is an empty line.
+    String csv = "NAME,NUMBER_OF_PAGES,PUBLICATION_DATE,GENRE\nText Book,10,2024-01-01,NOIR";
+
+    assertEquals(0, this.booksService.upload(Channel.MCP, "books.csv", csv));
+    assertEquals(0, this.booksRepository.count());
+  }
+
+  @Test
+  void givenInvalidFileName_whenUploadText_thenThrowInvalidFileTypeException() {
+    assertThrows(InvalidFileTypeException.class,
+        () -> this.booksService.upload(Channel.MCP, "books.txt", "content"));
+  }
+
+  @Test
+  void givenInvalidCsvContent_whenUploadText_thenThrowCSVContentValidationExceptionWithTheFileName() {
+    String csv = "'NAME';'NUMBER_OF_PAGES';'PUBLICATION_DATE';'GENRE'\n'';'0';'2024-01-01';'NOIR'";
+
+    CSVContentValidationException exception = assertThrows(CSVContentValidationException.class,
+        () -> this.booksService.upload(Channel.MCP, "books.csv", csv));
+
+    assertEquals("CSV file: books.csv is invalid", exception.getMessage());
+    assertEquals(0, this.booksRepository.count());
+  }
+
+  @Test
   void givenExistingBookId_whenGetBookHistory_thenReturnRevisions() {
     BooksWrapperDTO saved =
         this.booksService.save(this.createValidBookDTO("History Book"), Channel.NA);
