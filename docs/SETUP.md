@@ -88,6 +88,7 @@ The two providers name the containers differently, for example `spring-lessons-k
 | Application base | <http://localhost:8888/spring-app> |
 | Swagger UI | <http://localhost:8888/spring-app/swagger-ui/index.html> |
 | Scalar UI | <http://localhost:8888/spring-app/scalar> |
+| MCP server | <http://localhost:8888/spring-app/mcp> |
 | Actuator | <http://localhost:8889/actuator> |
 | Database | <jdbc:postgresql://localhost:5432/spring> |
 | Kafka broker | <localhost:29092> |
@@ -195,9 +196,39 @@ All application API endpoints (`/books`, `/items`) require the `API-Version` hea
 API-Version: 1
 ```
 
-Requests that omit this header receive `400 Bad Request`. Actuator endpoints (`/actuator/**`) and the API documentation (Swagger UI, Scalar and the OpenAPI document under `/v3/api-docs`) do not require the header: see [Documentation endpoints](ARCHITECTURE.md#documentation-endpoints).
+Requests that omit this header receive `400 Bad Request`. Actuator endpoints (`/actuator/**`), the API documentation (Swagger UI, Scalar and the OpenAPI document under `/v3/api-docs`) and the MCP server endpoint (`/mcp`) do not require the header: see [Unversioned endpoints](ARCHITECTURE.md#unversioned-endpoints).
 
 To call the API from Swagger UI (*Try it out*) or Scalar, select `1` for the `API-Version` header: the OpenAPI document lists it as optional, but the API rejects requests without it. To get a token, use *Authorize* with one of the `client-id-books-*` or `client-id-items-*` clients (see [Browser token requests](ARCHITECTURE.md#browser-token-requests)).
+
+---
+
+## Connect an MCP client
+
+The application is also an MCP server, at `http://localhost:8888/spring-app/mcp`: its tools manage the books and the orders with the scopes of the REST API (see [MCP Server](ARCHITECTURE.md#mcp-server)). The client logs in a user of the Keycloak realm `master` through the public client `client-id-mcp`, so start the infrastructure and the application first.
+
+### Claude Code
+
+Register the server, then authenticate from Claude Code:
+
+```bash
+claude mcp add --transport http --client-id client-id-mcp --callback-port 8090 spring-lessons http://localhost:8888/spring-app/mcp
+```
+
+1. Run `/mcp` in Claude Code, select `spring-lessons` and choose *Authenticate*.
+2. The browser opens the Keycloak login page: log in with a user of the `master` realm.
+3. Keycloak redirects the browser to Claude Code on port `8090`, the port in the redirect URIs of `client-id-mcp`, and Claude Code exchanges the code for the token.
+
+Claude Code then lists the tools of `spring-lessons` and calls them with the token.
+
+### MCP Inspector
+
+[MCP Inspector](https://github.com/modelcontextprotocol/inspector) runs in the browser on `http://localhost:6274`, an origin that the MCP server (CORS) and `client-id-mcp` (*Web Origins*) accept:
+
+```bash
+npx @modelcontextprotocol/inspector
+```
+
+Choose the *Streamable HTTP* transport and the URL `http://localhost:8888/spring-app/mcp`, enter `client-id-mcp` as the OAuth client ID, then connect and log in on the Keycloak page.
 
 ---
 

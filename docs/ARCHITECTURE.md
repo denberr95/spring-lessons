@@ -3,6 +3,7 @@
 - [Project Structure](#project-structure)
 - [API Versioning](#api-versioning)
 - [Security](#security)
+- [MCP Server](#mcp-server)
 - [Database](#database)
 - [Audit Trail](#audit-trail)
 - [Books Validation](#books-validation)
@@ -49,6 +50,7 @@ src/main/java/com/personal/springlessons/
 │   │   ├── items/          # ItemsEntity, OrderItemsEntity
 │   │   └── revision/       # CustomRevisionEntity (Envers)
 │   ├── dto/                # BookDTO, OrderItemsDTO, ItemDTO, ...
+│   │   └── mcp/            # VersionedBookDTO, NewItemDTO (MCP tool payloads)
 │   ├── lov/                # Channel, Genre, ItemStatus (enums)
 │   └── csv/                # CSV models for import/export
 ├── repository/
@@ -56,6 +58,7 @@ src/main/java/com/personal/springlessons/
 │   ├── items/              # IItemsRepository, IOrderItemsRepository
 │   └── history/            # IRevisionsRepository
 ├── endpoint/               # SOAP endpoint (PlatformHistoryEndpoint)
+├── mcp/                    # MCP tools and resources (BooksMcpTools, ItemsMcpTools, BooksMcpResources)
 ├── exception/              # Custom exception hierarchy
 └── util/                   # Utility classes
 ```
@@ -72,23 +75,24 @@ All versioned endpoints require the `API-Version` request header. Requests that 
 
 ```java
 // WebMvcConfig.java
-configurer.useVersionResolver(new ApiDocumentationVersionResolver())
+configurer.useVersionResolver(new UnversionedPathVersionResolver(this.mcpEndpoint))
     .useRequestHeader(Constants.S_API_VERSION);
 ```
 
 The resolvers run in order and the first non-null version wins.
 
-### Documentation endpoints
+### Unversioned endpoints
 
-API versioning applies to every request mapping, the springdoc ones included: without a version, Swagger UI and Scalar could not load the OpenAPI document. `ApiDocumentationVersionResolver` returns version `1` for these paths, relative to the servlet path `/spring-app`, and `null` for every other path:
+API versioning applies to every request mapping, the springdoc ones and the router function of the MCP server included: without a version, Swagger UI and Scalar could not load the OpenAPI document, and no MCP client could connect. `UnversionedPathVersionResolver` returns version `1` for these paths, relative to the servlet path `/spring-app`, and `null` for every other path:
 
 - `/v3/api-docs/**` and `/v3/api-docs.yaml/**` (OpenAPI document and Swagger UI configuration)
 - `/scalar/**` (Scalar UI)
 - `/swagger-ui.html` (redirect to Swagger UI)
+- `/mcp` (the MCP server endpoint, from `spring.ai.mcp.server.streamable-http.mcp-endpoint`)
 
 The static Swagger UI files (`/swagger-ui/**`) are served by a resource handler, which API versioning does not cover. The check springdoc does for its own paths is not enough: it ignores Scalar and compares the request path without removing the servlet path.
 
-`ApiDocumentationVersionResolver` is not a Spring bean on purpose: Spring Boot adds every `ApiVersionResolver` bean to the versioning configuration, so a bean would also be registered a second time, in an order that `WebMvcConfig` does not control.
+`UnversionedPathVersionResolver` is not a Spring bean on purpose: Spring Boot adds every `ApiVersionResolver` bean to the versioning configuration, so a bean would also be registered a second time, in an order that `WebMvcConfig` does not control.
 
 ### Controller declaration
 
@@ -109,7 +113,7 @@ API-Version: 1
 
 ### Version routing flow
 
-The security filter chain rejects only invalid tokens. A request without a token reaches the version check first, and `@PreAuthorize` rejects it afterwards.
+The security filter chain rejects only invalid tokens. A request without a token reaches the version check first, and `@PreAuthorize` rejects it afterwards. The flow is that of the REST API and of the documentation: the MCP endpoint has its own filter chain, described in [MCP Server security](#mcp-server-security).
 
 ```mermaid
 flowchart TD
@@ -187,6 +191,123 @@ They do not call `response.sendError`, which forwards the request to the error p
 Swagger UI and Scalar request the token from the browser, on the application origin `http://localhost:8888`. Keycloak answers a cross-origin token request only if its origin is in the client's *Web Origins*, otherwise it returns `403 Invalid origin`. For this reason the six `client-id-books-*` and `client-id-items-*` clients list `http://localhost:8888` in *Web Origins*, besides `/*` (the Keycloak origin).
 
 To serve the application from another origin, add that origin to the *Web Origins* of the six clients in the Keycloak console, then run `./dev.sh infra export` (`.\dev.ps1 infra export` on Windows) to write the realm to `collections/keycloak/export/`. `./dev.sh infra down` exports it too, before removing the volumes. Do not change `master-realm.json` by hand while the `keycloak-data` volume exists: Keycloak imports the file only when the realm is not in the volume yet, and the export overwrites the file with the realm from the volume.
+
+---
+
+## MCP Server
+
+**Strategy:** [Spring AI](https://docs.spring.io/spring-ai/reference/api/mcp/mcp-overview.html) 2.1.1 MCP server (`spring-ai-starter-mcp-server-webmvc`) on the Streamable HTTP transport without sessions (`spring.ai.mcp.server.protocol=STATELESS`), at `http://localhost:8888/spring-app/mcp`. The tools are the operations of the REST API, with the same scopes, so an AI assistant such as Claude Code can read and change the books and the orders on behalf of a Keycloak user.
+
+The transport keeps no session: every JSON-RPC request stands alone, so any instance of the application can serve it, as for the REST API. The price is the features that need a session: the server sends no notifications (list changes, progress, logging) and cannot ask the client for sampling or elicitation.
+
+### Tools and resources
+
+The `mcp` package holds the tools (`@McpTool`) and the resource (`@McpResource`). Each method calls the service of the REST API and checks the scope with `@PreAuthorize`:
+
+| Tool | Scope | REST or SOAP equivalent | Notes |
+| --- | --- | --- | --- |
+| `list_books` | `books:get` | `GET /books` | |
+| `get_book` | `books:get` | `GET /books/{id}` | Returns the book and its `version`, the ETag of the REST API |
+| `create_book` | `books:save` | `POST /books` | |
+| `update_book` | `books:update` | `PUT /books/{id}` | `version` takes the place of `If-Match`; `*` skips the check |
+| `delete_book` | `books:delete` | `DELETE /books/{id}` | `version` as in `update_book` |
+| `get_book_history` | `books:get` | SOAP `GetBookHistory` | The SOAP endpoint has no scope, the tool asks for `books:get` |
+| `import_books_csv` | `books:upload` | `POST /books/upload` | Receives the CSV file as text, see below |
+| `list_orders` | `items:get` | `GET /items` | `page` from 0 (default 0), `size` from 1 to 100 (default 20) |
+| `create_order` | `items:upload` | `POST /items` | The Kafka listener writes the items later |
+| `delete_order_items` | `items:delete` | `DELETE /items` | The Kafka listener deletes the items later |
+
+The resource `books://csv` (`books:download`) returns the same file as `GET /books/download`.
+
+The tools validate their arguments with the constraints of the DTOs (`BookDTO`, `OrderItemsDTO`) and save the books and the orders with the channel `MCP`. The [audit trail](#audit-trail) records them as the other channels, with the client id, the user and the request URI `/spring-app/mcp`.
+
+**Errors.** A tool that throws a runtime exception returns a result with `isError: true` and the message, followed by the message of the root cause: Spring AI repeats the message when the exception has no cause. A missing scope returns `Access Denied` in the same way. The resource answers a missing scope with a JSON-RPC error.
+
+**CSV import.** `import_books_csv` reads the format of `POST /books/upload`, set by the `app-config.csv-metadata.*` properties: a header row with `NAME`, `NUMBER_OF_PAGES`, `PUBLICATION_DATE` and `GENRE`, the columns separated by `;` and every value between `'`. The server instructions (`spring.ai.mcp.server.instructions`) describe this format through placeholders of those properties, so they follow their values. A file in another format reads as empty lines: the tool then returns an error that describes the format, instead of an import of zero books. The resource `books://csv` does not use the same format: see [M10](BACKLOG.md#m10-il-download-csv-non-si-può-ricaricare-con-lupload).
+
+### MCP Server security
+
+`SecurityConfig.mcpSecurityFilterChain` comes before the chain of the REST API (`@Order(Ordered.HIGHEST_PRECEDENCE)`) and matches only the MCP endpoint and the protected resource metadata. It follows the [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization) with the OAuth 2.0 resource server of Spring Security alone:
+
+- A request without a valid token receives `401` with `WWW-Authenticate: Bearer resource_metadata="http://localhost:8888/.well-known/oauth-protected-resource/spring-app/mcp"`. The header comes from `BearerTokenAuthenticationEntryPoint`, whose resolver of the `resource_metadata` parameter adds the path of the endpoint: by default the parameter points to the metadata of the root of the application, as in the 401 responses of the REST API.
+- The `OAuth2ProtectedResourceMetadataFilter` of Spring Security serves the protected resource metadata (RFC 9728), configured with `protectedResourceMetadata(...)`. They name Keycloak and the scopes, so the client knows where to ask for a token, and for which scopes:
+
+  ```json
+  {
+      "resource": "http://localhost:8888/spring-app/mcp",
+      "authorization_servers": ["http://localhost:8080/realms/master"],
+      "scopes_supported": ["books:get", "books:save", "...", "items:delete"],
+      "resource_name": "Spring Lessons MCP Server",
+      "bearer_methods_supported": ["header"],
+      "tls_client_certificate_bound_access_tokens": false
+  }
+  ```
+
+- The chain answers CORS for the origins of `app-config.mcp.allowed-origins`, so a client that runs in a browser, such as MCP Inspector on `http://localhost:6274`, can read the metadata and the `WWW-Authenticate` header, and call the endpoint with the MCP headers (`MCP-Protocol-Version`, `Mcp-Session-Id`, `Last-Event-ID`). CORS rejects with `403` a request from any other origin.
+- A request whose `Origin` header is not among those origins receives `403` also when CORS lets it pass. This is the case of DNS rebinding: a page of the attacker whose domain resolves to `127.0.0.1` sends an `Origin` with the same host as the request, so CORS sees a request of the same origin. A rule of `authorizeHttpRequests` denies these requests (`denyAll()`), with the origin check of the CORS configuration. The 403 has no `WWW-Authenticate` header: the `insufficient_scope` error of the default handler would ask the MCP client to authorize again with other scopes, while the tools check the scopes themselves. A request without `Origin`, such as those of Claude Code, passes.
+- The JWT decoder is that of the REST API, and the tools check the scopes with `@PreAuthorize`. The chain keeps no session and has no CSRF protection: the token travels in the `Authorization` header, never in a cookie.
+
+The chain builds the matcher of the endpoint with the `PathPatternRequestMatcher.Builder` of Spring Boot, which puts `spring.mvc.servlet.path` in front of the pattern. The matcher of the metadata has no servlet path, because a filter of the chain serves them outside the `DispatcherServlet`.
+
+The flow of an MCP client that connects for the first time:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as MCP client
+    participant app as spring-lessons<br/>/spring-app/mcp
+    participant keycloak as Keycloak<br/>realm master
+    actor user as User (browser)
+    client->>app: POST /spring-app/mcp without a token
+    app-->>client: 401, WWW-Authenticate: Bearer resource_metadata=...
+    client->>app: GET /.well-known/oauth-protected-resource/spring-app/mcp
+    app-->>client: authorization_servers, scopes_supported
+    client->>keycloak: GET authorization server metadata
+    keycloak-->>client: authorization and token endpoints
+    client->>user: open the authorization URL (client-id-mcp, PKCE S256)
+    user->>keycloak: log in
+    keycloak-->>client: authorization code (redirect to localhost:8090)
+    client->>keycloak: POST token request (code + code_verifier)
+    keycloak-->>client: access token with the books:* and items:* scopes
+    client->>app: POST /spring-app/mcp with Authorization: Bearer
+    app-->>client: JSON-RPC result (the tools check the scopes with @PreAuthorize)
+```
+
+### Keycloak client for MCP clients
+
+MCP clients log in a user of the realm with the public client `client-id-mcp`, through the authorization code flow with PKCE:
+
+| Setting | Value |
+| --- | --- |
+| Client authentication | Off (public client) |
+| Flows | Standard flow (authorization code) only, with PKCE `S256` required |
+| Valid redirect URIs | `http://localhost:8090/*` and `http://127.0.0.1:8090/*` (Claude Code with `--callback-port 8090`), `http://localhost:6274/*` (MCP Inspector) |
+| Web origins | `http://localhost:6274` (MCP Inspector requests the token from the browser) |
+| Default client scopes | The nine `books:*` and `items:*` scopes, `basic`, `acr`, `profile`, `roles`, `web-origins` |
+| Full scope allowed | Off: the token carries no realm role |
+
+The client is in `collections/keycloak/export/master-realm.json`, so a new `keycloak-data` volume has it too. See [Connect an MCP client](SETUP.md#connect-an-mcp-client).
+
+### MCP Server configuration
+
+| Property | Value | Purpose |
+| --- | --- | --- |
+| `spring.ai.mcp.server.protocol` | `STATELESS` | Streamable HTTP without sessions |
+| `spring.ai.mcp.server.streamable-http.mcp-endpoint` | `/mcp` | Endpoint, under `spring.mvc.servlet.path` |
+| `spring.ai.mcp.server.name`, `spring.ai.mcp.server.version` | Name and version of the application | `serverInfo` of the `initialize` response |
+| `spring.ai.mcp.server.instructions` | | How to use the tools, with the CSV format |
+| `app-config.mcp.resource-name` | `Spring Lessons MCP Server` | `resource_name` of the metadata |
+| `app-config.mcp.allowed-origins` | `http://localhost:*,http://127.0.0.1:*` | Accepted `Origin` headers |
+
+In the `runtime` profile the environment variables `SPRING_AI_MCP_SERVER_NAME`, `SPRING_AI_MCP_SERVER_PROTOCOL`, `SPRING_AI_MCP_SERVER_STREAMABLE_HTTP_MCP_ENDPOINT`, `APP_CONFIG_MCP_RESOURCE_NAME` and `APP_CONFIG_MCP_ALLOWED_ORIGINS` set them (`collections/compose-app.yaml`).
+
+The starter depends on `spring-boot-starter-web`, which brings Tomcat: `pom.xml` excludes it, because the application runs on Jetty with `spring-boot-starter-webmvc`.
+
+### MCP Server limitations
+
+- **No audience check.** As for the REST API, the application accepts any token of the realm that has the scopes, whatever client requested it. Spring Boot checks the `aud` claim with `spring.security.oauth2.resourceserver.jwt.audiences`, for the REST API too; the clients would then need an audience mapper in Keycloak.
+- **Every user gets every scope.** The `books:*` and `items:*` scopes are default client scopes of `client-id-mcp`, so any user of the realm who logs in receives all of them. To restrict them, give the client scopes a role scope mapping in Keycloak.
+- **No session features.** See the strategy at the beginning of this section.
 
 ---
 

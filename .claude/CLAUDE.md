@@ -10,6 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Language:** Java 25
 - **Web Server:** Jetty (replaces Tomcat)
 - **Security:** Spring Security — OAuth2 Resource Server + JWT
+- **MCP Server:** Spring AI MCP Server (Streamable HTTP, stateless), protected by the Spring Security OAuth2 Resource Server
 - **Identity Provider:** Keycloak
 - **Database:** PostgreSQL
 - **ORM:** Spring Data JPA + Hibernate
