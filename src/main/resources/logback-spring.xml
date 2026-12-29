@@ -6,6 +6,9 @@
   <variable name="LOG_LEVEL_ROOT" value="${LOG_LEVEL_ROOT:-ERROR}" />
   <variable name="LOG_LEVEL_COM_PERSONAL_SPRINGLESSONS" value="${LOG_LEVEL_COM_PERSONAL_SPRINGLESSONS:-TRACE}" />
   <variable name="LOG_LEVEL_ORG_SPRINGFRAMEWORK" value="${LOG_LEVEL_ORG_SPRINGFRAMEWORK:-INFO}" />
+  <variable name="LOG_LEVEL_ORG_SPRINGFRAMEWORK_AI" value="${LOG_LEVEL_ORG_SPRINGFRAMEWORK_AI:-INFO}" />
+  <variable name="LOG_LEVEL_IO_MODELCONTEXTPROTOCOL" value="${LOG_LEVEL_IO_MODELCONTEXTPROTOCOL:-INFO}" />
+  <variable name="LOG_LEVEL_NET_JAVACRUMBS_SHEDLOCK" value="${LOG_LEVEL_NET_JAVACRUMBS_SHEDLOCK:-INFO}" />
   <variable name="LOG_LEVEL_ORG_ECLIPSE" value="${LOG_LEVEL_ORG_ECLIPSE:-INFO}" />
   <variable name="LOG_LEVEL_IO_MICROMETER" value="${LOG_LEVEL_IO_MICROMETER:-INFO}" />
   <variable name="LOG_LEVEL_IO_OPENTELEMETRY" value="${LOG_LEVEL_IO_OPENTELEMETRY:-INFO}" />
@@ -53,6 +56,9 @@
 
   <logger name="com.personal.springlessons" level="${LOG_LEVEL_COM_PERSONAL_SPRINGLESSONS}" />
   <logger name="org.springframework" level="${LOG_LEVEL_ORG_SPRINGFRAMEWORK}" />
+  <logger name="org.springframework.ai" level="${LOG_LEVEL_ORG_SPRINGFRAMEWORK_AI}" />
+  <logger name="io.modelcontextprotocol" level="${LOG_LEVEL_IO_MODELCONTEXTPROTOCOL}" />
+  <logger name="net.javacrumbs.shedlock" level="${LOG_LEVEL_NET_JAVACRUMBS_SHEDLOCK}" />
   <logger name="org.eclipse" level="${LOG_LEVEL_ORG_ECLIPSE}" />
   <logger name="io.micrometer" level="${LOG_LEVEL_IO_MICROMETER}" />
   <logger name="io.opentelemetry" level="${LOG_LEVEL_IO_OPENTELEMETRY}" />

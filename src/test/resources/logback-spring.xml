@@ -33,6 +33,9 @@
 
     <logger name="com.personal.springlessons" level="TRACE" />
     <logger name="org.springframework" level="INFO" />
+    <logger name="org.springframework.ai" level="INFO" />
+    <logger name="io.modelcontextprotocol" level="INFO" />
+    <logger name="net.javacrumbs.shedlock" level="INFO" />
     <logger name="org.eclipse" level="INFO" />
     <logger name="io.micrometer" level="INFO" />
     <logger name="io.opentelemetry" level="INFO" />
