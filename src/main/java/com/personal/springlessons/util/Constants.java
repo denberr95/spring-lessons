@@ -1,5 +1,7 @@
 package com.personal.springlessons.util;
 
+import java.util.List;
+
 public final class Constants {
 
   private Constants() {
@@ -38,6 +40,20 @@ public final class Constants {
   // Scheduled tasks: ShedLock keeps one row per lock name in DB_TABLE_SHEDLOCK.
   public static final String SCHEDULER_DEFAULT_LOCK_AT_MOST_FOR = "10m";
   public static final String LOCK_HISTORY_RETENTION = "history-retention";
+
+  // MCP server: the scopes are those of the REST API, listed in the OAuth 2.0 protected resource
+  // metadata that MCP clients read before they ask the authorization server for a token.
+  public static final String MCP_RESOURCE_BOOKS_CSV = "books://csv";
+  public static final String MEDIA_TYPE_TEXT_CSV = "text/csv";
+  public static final String OAUTH2_PROTECTED_RESOURCE_PATH =
+      "/.well-known/oauth-protected-resource";
+  public static final List<String> OAUTH2_SCOPES =
+      List.of("books:get", "books:save", "books:update", "books:delete", "books:download",
+          "books:upload", "items:get", "items:upload", "items:delete");
+  // Headers of the Streamable HTTP transport of MCP, allowed by the CORS configuration.
+  public static final String MCP_HEADER_PROTOCOL_VERSION = "MCP-Protocol-Version";
+  public static final String MCP_HEADER_SESSION_ID = "Mcp-Session-Id";
+  public static final String MCP_HEADER_LAST_EVENT_ID = "Last-Event-ID";
 
   // Kafka Topics
   public static final String TOPIC_ITEMS = "topic-items";

@@ -8,6 +8,7 @@ import java.util.Objects;
 import jakarta.annotation.PostConstruct;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
@@ -38,6 +39,8 @@ public final class AppPropertiesConfig {
   @NotNull(message = "Logging Filter properties cannot be null") @Valid private LoggingFilter loggingFilter;
 
   @NotNull(message = "History Retention properties cannot be null") @Valid private HistoryRetention historyRetention;
+
+  @NotNull(message = "MCP properties cannot be null") @Valid private Mcp mcp;
 
   public String getBaseDir() {
     return this.baseDir;
@@ -87,6 +90,14 @@ public final class AppPropertiesConfig {
     this.historyRetention = historyRetention;
   }
 
+  public Mcp getMcp() {
+    return this.mcp;
+  }
+
+  public void setMcp(Mcp mcp) {
+    this.mcp = mcp;
+  }
+
   @Override
   public boolean equals(Object o) {
     if (this == o)
@@ -98,13 +109,14 @@ public final class AppPropertiesConfig {
         && Objects.equals(this.csvMetadata, that.csvMetadata)
         && Objects.equals(this.apiClient, that.apiClient)
         && Objects.equals(this.loggingFilter, that.loggingFilter)
-        && Objects.equals(this.historyRetention, that.historyRetention);
+        && Objects.equals(this.historyRetention, that.historyRetention)
+        && Objects.equals(this.mcp, that.mcp);
   }
 
   @Override
   public int hashCode() {
     return Objects.hash(this.baseDir, this.apiDocumentation, this.csvMetadata, this.apiClient,
-        this.loggingFilter, this.historyRetention);
+        this.loggingFilter, this.historyRetention, this.mcp);
   }
 
   @Override
@@ -112,7 +124,7 @@ public final class AppPropertiesConfig {
     return "AppPropertiesConfig{" + "baseDir='" + this.baseDir + '\'' + ", apiDocumentation="
         + this.apiDocumentation + ", csvMetadata=" + this.csvMetadata + ", apiClient="
         + this.apiClient + ", loggingFilter=" + this.loggingFilter + ", historyRetention="
-        + this.historyRetention + '}';
+        + this.historyRetention + ", mcp=" + this.mcp + '}';
   }
 
   @Validated
@@ -510,6 +522,60 @@ public final class AppPropertiesConfig {
       return "HistoryRetention{" + "cron='" + this.cron + '\'' + ", maxAge=" + this.maxAge
           + ", lockAtMostFor=" + this.lockAtMostFor + ", lockAtLeastFor=" + this.lockAtLeastFor
           + '}';
+    }
+  }
+
+  /**
+   * Security of the MCP server endpoint. The endpoint path and the protocol are Spring AI
+   * properties, under spring.ai.mcp.server.
+   */
+  @Validated
+  public static final class Mcp {
+
+    /** Name of the MCP server in the OAuth 2.0 protected resource metadata. */
+    @NotBlank(message = "MCP resource name property cannot be null or empty") private String resourceName;
+
+    /**
+     * Origin headers that the endpoint accepts, against DNS rebinding: a port can be "*". Clients
+     * that send no Origin header, such as Claude Code, are accepted.
+     */
+    @NotEmpty(message = "MCP allowed origins property cannot be empty") private List<String> allowedOrigins;
+
+    public String getResourceName() {
+      return this.resourceName;
+    }
+
+    public void setResourceName(String resourceName) {
+      this.resourceName = resourceName;
+    }
+
+    public List<String> getAllowedOrigins() {
+      return this.allowedOrigins;
+    }
+
+    public void setAllowedOrigins(List<String> allowedOrigins) {
+      this.allowedOrigins = allowedOrigins;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+      if (this == o)
+        return true;
+      if (!(o instanceof Mcp that))
+        return false;
+      return Objects.equals(this.resourceName, that.resourceName)
+          && Objects.equals(this.allowedOrigins, that.allowedOrigins);
+    }
+
+    @Override
+    public int hashCode() {
+      return Objects.hash(this.resourceName, this.allowedOrigins);
+    }
+
+    @Override
+    public String toString() {
+      return "Mcp{" + "resourceName='" + this.resourceName + '\'' + ", allowedOrigins="
+          + this.allowedOrigins + '}';
     }
   }
 

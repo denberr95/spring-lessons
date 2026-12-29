@@ -10,7 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(enumAsRef = true)
 public enum Channel {
-  INSOMNIA("Insomnia"), SOAPUI("SoapUI"), NA("Not Available");
+  INSOMNIA("Insomnia"), SOAPUI("SoapUI"), MCP("MCP"), NA("Not Available");
 
   private final String value;
 

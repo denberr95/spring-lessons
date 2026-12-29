@@ -55,6 +55,8 @@ import com.personal.springlessons.util.Constants;
 import com.personal.springlessons.util.Methods;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.InputStreamSource;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.history.Revisions;
 import org.springframework.stereotype.Service;
@@ -230,13 +232,35 @@ public class BooksService {
   public void upload(final Channel channel, final MultipartFile multipartFile) {
     String filename =
         Optional.ofNullable(multipartFile.getResource().getFilename()).orElse("unknown");
-    int row = 0;
-
     this.isPermittedFileType(filename);
 
+    String originalFilename =
+        Optional.ofNullable(multipartFile.getOriginalFilename()).orElse("unknown");
+    this.importCsv(channel, originalFilename, multipartFile);
+  }
+
+  /**
+   * Imports the books of a CSV file received as text, such as the content that an MCP client sends.
+   * It applies the same checks as {@link #upload(Channel, MultipartFile)}.
+   *
+   * @param channel the channel that sends the file
+   * @param fileName the name of the file, which must have a permitted extension
+   * @param csvContent the content of the file, encoded in UTF-8
+   * @return the number of books imported, 0 when the file has no row that the CSV settings read
+   */
+  @Observed(name = "books.upload", contextualName = "upload-books-csv-content")
+  public int upload(final Channel channel, final String fileName, final String csvContent) {
+    this.isPermittedFileType(fileName);
+    return this.importCsv(channel, fileName,
+        new ByteArrayResource(csvContent.getBytes(StandardCharsets.UTF_8)));
+  }
+
+  private int importCsv(final Channel channel, final String fileName,
+      final InputStreamSource content) {
+    int row = 0;
     List<BookDTO> booksDTO = new ArrayList<>();
     try (InputStreamReader inputStreamReader =
-        new InputStreamReader(multipartFile.getInputStream(), StandardCharsets.UTF_8)) {
+        new InputStreamReader(content.getInputStream(), StandardCharsets.UTF_8)) {
 
       HeaderColumnNameMappingStrategy<BookCsv> strategy = new HeaderColumnNameMappingStrategy<>();
       strategy.setType(BookCsv.class);
@@ -251,7 +275,7 @@ public class BooksService {
       Iterator<BookCsv> iterator = csvToBean.iterator();
       List<InvalidCsvDTO> invalidCsvDTO = new ArrayList<>();
 
-      this.validateCsvContent(multipartFile, row, iterator, invalidCsvDTO, booksDTO);
+      this.validateCsvContent(fileName, row, iterator, invalidCsvDTO, booksDTO);
 
     } catch (CSVContentValidationException e) {
       throw e;
@@ -263,6 +287,7 @@ public class BooksService {
     // Outside the try: a database error, such as a book saved by a concurrent request after the
     // validation, reaches BooksRestControllerAdvice instead of becoming a generic error.
     this.persistCsvContent(channel, booksDTO);
+    return booksDTO.size();
   }
 
   @Transactional(readOnly = true)
@@ -343,8 +368,8 @@ public class BooksService {
         });
   }
 
-  private void validateCsvContent(final MultipartFile multipartFile, int row,
-      Iterator<BookCsv> iterator, List<InvalidCsvDTO> invalidCsvDTO, List<BookDTO> booksDTO) {
+  private void validateCsvContent(final String fileName, int row, Iterator<BookCsv> iterator,
+      List<InvalidCsvDTO> invalidCsvDTO, List<BookDTO> booksDTO) {
 
     Observation obs = Observation.createNotStarted("books.csv.validation", this.observationRegistry)
         .contextualName("validate-csv-content")
@@ -382,9 +407,7 @@ public class BooksService {
       if (!invalidCsvDTO.isEmpty()) {
         obs.highCardinalityKeyValue(Constants.SPAN_KEY_TOTAL_INVALID_ROWS,
             String.valueOf(invalidCsvDTO.size()));
-        String originalFilename =
-            Optional.ofNullable(multipartFile.getOriginalFilename()).orElse("unknown");
-        throw new CSVContentValidationException(originalFilename, invalidCsvDTO);
+        throw new CSVContentValidationException(fileName, invalidCsvDTO);
       }
     } catch (Exception e) {
       obs.error(e);
