@@ -11,3 +11,11 @@ datasources:
    jsonData:
     timeout: 60
     maxLines: 1000
+    # Log to trace: a link to Tempo from the trace_id structured metadata of each log line.
+    derivedFields:
+     - name: TraceID
+       matcherType: label
+       matcherRegex: trace_id
+       datasourceUid: tempo_uid
+       url: '$${__value.raw}'
+       urlDisplayLabel: View trace in Tempo

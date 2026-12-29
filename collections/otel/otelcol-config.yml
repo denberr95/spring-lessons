@@ -22,8 +22,8 @@ exporters:
     verbosity: detailed
   prometheus:
     endpoint: 0.0.0.0:8889
-  otlp_grpc:
-    endpoint: jaeger:4317
+  otlp_grpc/tempo:
+    endpoint: tempo:4317
     tls:
       insecure: true
   otlp_http:
@@ -53,7 +53,7 @@ service:
         - memory_limiter
         - batch
       exporters:
-        - otlp_grpc
+        - otlp_grpc/tempo
         - debug
     metrics:
       receivers:

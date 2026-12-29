@@ -1,0 +1,54 @@
+---
+# Grafana replaces ${...} with environment variables: $$ writes a literal $ for the Grafana variables.
+apiVersion: 1
+deleteDatasources:
+  - name: Jaeger
+    orgId: 1
+datasources:
+  - name: Tempo
+    type: tempo
+    uid: tempo_uid
+    url: http://tempo:3200
+    editable: false
+    isDefault: false
+    access: proxy
+    jsonData:
+      timeout: 60
+      streamingEnabled:
+        search: true
+        metrics: true
+      # Trace to logs: Loki keeps the trace id of each log line in the trace_id structured metadata.
+      tracesToLogsV2:
+        datasourceUid: loki_uid
+        spanStartTimeShift: -1h
+        spanEndTimeShift: 1h
+        tags:
+          - key: service.name
+            value: service_name
+        customQuery: true
+        query: '{$${__tags}} | trace_id="$${__trace.traceId}"'
+      # Trace to metrics: the span metrics that Tempo writes to Prometheus.
+      tracesToMetrics:
+        datasourceUid: prometheus_uid
+        spanStartTimeShift: -1h
+        spanEndTimeShift: 1h
+        tags:
+          - key: service.name
+            value: service
+        queries:
+          - name: Request rate
+            query: sum by (span_name) (rate(traces_spanmetrics_calls_total{$$__tags}[5m]))
+          - name: Error rate
+            query: sum by (span_name) (rate(traces_spanmetrics_calls_total{$$__tags, status_code="STATUS_CODE_ERROR"}[5m]))
+          - name: Latency p95
+            query: histogram_quantile(0.95, sum by (le, span_name) (rate(traces_spanmetrics_latency_bucket{$$__tags}[5m])))
+      serviceMap:
+        datasourceUid: prometheus_uid
+      nodeGraph:
+        enabled: true
+      lokiSearch:
+        datasourceUid: loki_uid
+      traceQuery:
+        timeShiftEnabled: true
+        spanStartTimeShift: -1h
+        spanEndTimeShift: 1h

@@ -14,3 +14,8 @@ datasources:
     manageAlerts: true
     prometheusType: Prometheus
     cacheLevel: High
+    # Metric to trace: the span metrics of Tempo keep the trace id in the traceID label of their exemplars.
+    exemplarTraceIdDestinations:
+     - name: traceID
+       datasourceUid: tempo_uid
+       urlDisplayLabel: View trace in Tempo
