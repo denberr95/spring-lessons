@@ -18,7 +18,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Messaging:** Apache Kafka
 - **DTO Mapping:** MapStruct 1.6.3
 - **API Documentation:** OpenAPI 3 (SpringDoc — Swagger UI + Scalar)
-- **Observability:** Micrometer + OpenTelemetry + Prometheus + Grafana + Jaeger
+- **Observability:** Micrometer + OpenTelemetry + Prometheus + Grafana + Tempo
 - **Logging:** Logback (JSON) + Loki
 - **Email:** JavaMail + Mailpit
 - **HTTP Client:** Apache HttpClient 5

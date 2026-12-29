@@ -329,7 +329,7 @@ The endpoint returns 204 although the deletion happens later. 202 would describe
 
 ## Observability
 
-Full three-pillar observability (metrics, traces, logs) via OpenTelemetry.
+Full three-pillar observability (metrics, traces, logs) via OpenTelemetry, with Grafana as the user interface of all three.
 
 ### Architecture
 
@@ -338,22 +338,46 @@ flowchart LR
     app["Spring App<br/>Micrometer Observations<br/>(@Observed, spans)"]
     sdk["OpenTelemetry SDK"]
     otelcol["OTLP Collector"]
-    jaeger["Jaeger"]
+    tempo["Tempo"]
     prometheus["Prometheus"]
     loki["Loki"]
     grafana["Grafana"]
 
     app --> sdk
     sdk -->|"OTLP/HTTP :4318"| otelcol
-    otelcol -->|"traces"| jaeger
+    otelcol -->|"traces<br/>(OTLP/gRPC)"| tempo
     otelcol -->|"metrics<br/>(scraped from :8889)"| prometheus
-    otelcol -->|"logs"| loki
-    jaeger --> grafana
+    otelcol -->|"logs<br/>(OTLP/HTTP)"| loki
+    tempo -->|"span metrics, service graph<br/>(remote write)"| prometheus
+    tempo --> grafana
     prometheus --> grafana
     loki --> grafana
 ```
 
 The application pushes traces, metrics and logs to the collector over OTLP. Prometheus scrapes the collector's Prometheus exporter (`otelcol:8889`) and Mailpit; it does not scrape the application. The `/actuator/prometheus` endpoint is still exposed on the management port for manual inspection.
+
+Tempo 3 runs as a single binary (`-target=all`), configured in `collections/tempo/tempo.yaml`. It keeps the traces in the container under `/var/tempo`, as Loki keeps the logs under `/tmp/loki`, so both are lost when their containers are removed. Its metrics generator derives two groups of metrics from the spans and writes them to Prometheus, which accepts them because it runs with `--web.enable-remote-write-receiver`:
+
+- the span metrics, `traces_spanmetrics_calls_total` and `traces_spanmetrics_latency_*`, with the rate, the errors and the latency of each span name. Prometheus keeps their trace ids as exemplars, because it runs with `--enable-feature=exemplar-storage`;
+- the service graph, `traces_service_graph_*`, with the calls between the services.
+
+Tempo has no user interface: Grafana searches the traces in Explore, with TraceQL, and in Traces Drilldown, without writing queries.
+
+### Links between traces, logs and metrics
+
+The Grafana datasources in `collections/grafana/provisioning/datasources/` link the three signals:
+
+| From | To | How |
+| --- | --- | --- |
+| A span in the trace view | Its logs | `tracesToLogsV2` of the Tempo datasource runs `{service_name="<service.name>"} \| trace_id="<trace id>"` on Loki |
+| A log line | Its trace | The `TraceID` derived field of the Loki datasource opens the trace from the `trace_id` structured metadata of the line |
+| A span in the trace view | Its metrics | `tracesToMetrics` of the Tempo datasource opens the rate, the errors and the p95 latency of the span metrics |
+| An exemplar in a chart of the span metrics | Its trace | `exemplarTraceIdDestinations` of the Prometheus datasource opens the trace from the `traceID` label of the exemplar |
+| The Service Graph query of Explore | The service graph | `serviceMap` of the Tempo datasource reads the service graph metrics from Prometheus |
+
+The links rely on the way Loki receives the logs over OTLP: it stores the `trace_id` and `span_id` of each line as structured metadata (`allow_structured_metadata: true` in `collections/loki/local-config.yaml`), not as labels. The `service.name` resource attribute, `spring-lessons`, becomes the `service_name` label in Loki and the `service` label of the span metrics.
+
+Tempo search results and exemplars drop the leading zeros of a trace id, while Loki keeps all 32 characters. The links of Grafana already use 32 characters; when you search Loki by hand, add the zeros back.
 
 ---
 

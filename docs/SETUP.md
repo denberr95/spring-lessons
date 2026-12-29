@@ -70,9 +70,10 @@ The two providers name the containers differently, for example `spring-lessons-k
 | Service | URL |
 | --- | --- |
 | Keycloak | <http://localhost:8080> |
-| Jaeger UI | <http://localhost:16686/search> |
+| Tempo API | <http://localhost:3200> |
 | Prometheus | <http://localhost:9090> |
 | Grafana | <http://localhost:3000> |
+| Grafana Traces Drilldown | <http://localhost:3000/a/grafana-exploretraces-app/explore> |
 | Mailpit UI | <http://localhost:8025> |
 | Wiremock admin | <http://localhost:9998/__admin/> |
 | Application base | <http://localhost:8888/spring-app> |
@@ -81,6 +82,8 @@ The two providers name the containers differently, for example `spring-lessons-k
 | Actuator | <http://localhost:8889/actuator> |
 | Database | <jdbc:postgresql://localhost:5432/spring> |
 | Kafka broker | <localhost:29092> |
+
+Grafana opens without a login. Tempo has no user interface: search the traces in Grafana, in Explore with the Tempo datasource or in Traces Drilldown. A trace links to its logs and its metrics, and a log line links to its trace, as described in [Observability](ARCHITECTURE.md#observability).
 
 ## Development Scripts
 
