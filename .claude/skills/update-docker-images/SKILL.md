@@ -90,6 +90,14 @@ If the user asks to verify, or if there were significant version jumps, run:
 
 It recreates the containers and waits, for 5 minutes at most, until `springdb`, `kafka` and `keycloak` are healthy; it fails when one of them is unhealthy. Then list the containers with `./dev.sh infra status` and report the final health status of all containers.
 
+If `IMAGE_GRAFANA` changed, also check that Grafana still gives the Admin role to anonymous users: `collections/grafana/grafana.ini` sets `org_role = Admin` under `[auth.anonymous]`, which Grafana 13 deprecates. Without logging in, the permissions of the anonymous user must still include write actions such as `dashboards:write`:
+
+```bash
+curl -s http://localhost:3000/api/access-control/user/permissions | grep -c '"dashboards:write"'
+```
+
+If the count is 0, Grafana now opens read-only without login: tell the user and point to the comment above `org_role` in `grafana.ini`, which describes the switch to the admin login. Do not change `grafana.ini` yourself.
+
 ## What not to change
 
 - Never change `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `TZ`, or other non-image variables in `.env`
