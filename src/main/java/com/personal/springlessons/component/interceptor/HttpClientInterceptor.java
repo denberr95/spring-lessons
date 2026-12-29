@@ -2,6 +2,7 @@ package com.personal.springlessons.component.interceptor;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
 
 import com.personal.springlessons.util.Constants;
 
@@ -20,6 +21,10 @@ import org.springframework.util.StreamUtils;
 public class HttpClientInterceptor implements ClientHttpRequestInterceptor {
 
   private static final Logger log = LoggerFactory.getLogger(HttpClientInterceptor.class);
+
+  private static final Pattern LINE_BREAKS = Pattern.compile(Constants.S_REGEX_LINE_BREAKS);
+  private static final Pattern SPACES_AROUND_DELIMITERS =
+      Pattern.compile(Constants.S_REGEX_SPACES_AROUND_JSON_DELIMITERS);
 
   @Override
   public ClientHttpResponse intercept(HttpRequest request, byte[] body,
@@ -41,9 +46,7 @@ public class HttpClientInterceptor implements ClientHttpRequestInterceptor {
         this.logMultipartDetails(request.getHeaders());
       }
       if (body.length > 0) {
-        String json = new String(body, StandardCharsets.UTF_8).replaceAll("[\\n\\r\\t]", "")
-            .replaceAll("\\s*([\\{\\}\\[\\]:,])\\s*", "$1").trim();
-        log.info("Body: '{}'", json);
+        log.info("Body: '{}'", compactBody(new String(body, StandardCharsets.UTF_8)));
       }
       log.info("--- HTTP Client Request ---");
     }
@@ -59,12 +62,23 @@ public class HttpClientInterceptor implements ClientHttpRequestInterceptor {
         this.logMultipartDetails(response.getHeaders());
       }
       if (response.getBody().readAllBytes().length > 0) {
-        String body = StreamUtils.copyToString(response.getBody(), StandardCharsets.UTF_8)
-            .replaceAll("[\\n\\r\\t]", "").replaceAll("\\s*([\\{\\}\\[\\]:,])\\s*", "$1").trim();
-        log.info("Body: '{}'", body);
+        String body = StreamUtils.copyToString(response.getBody(), StandardCharsets.UTF_8);
+        log.info("Body: '{}'", compactBody(body));
       }
       log.info("--- HTTP Client Response ---");
     }
+  }
+
+  /**
+   * Puts a body on one line for the log: removes the line breaks, the tabs and the whitespace
+   * around the JSON delimiters, and trims the result.
+   *
+   * @param body the body as text
+   * @return the compact body
+   */
+  static String compactBody(String body) {
+    String singleLine = LINE_BREAKS.matcher(body).replaceAll(Constants.S_EMPTY);
+    return SPACES_AROUND_DELIMITERS.matcher(singleLine).replaceAll(Constants.S_EMPTY).trim();
   }
 
   private boolean isMultipartData(HttpHeaders headers) {

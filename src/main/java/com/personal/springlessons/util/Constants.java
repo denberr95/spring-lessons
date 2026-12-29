@@ -112,6 +112,13 @@ public final class Constants {
   // addresses in square brackets, for example [0:0:0:0:0:0:0:1].
   public static final String S_REGEX_IP_ADDRESS =
       "^([0-9A-Fa-f:.]{2,45}|\\[[0-9A-Fa-f:.]{2,43}\\])$";
+  // Line breaks and tabs, removed from the logged HTTP bodies.
+  public static final String S_REGEX_LINE_BREAKS = "[\\n\\r\\t]";
+  // The whitespace before or after a JSON delimiter, removed from the logged HTTP bodies. The match
+  // starts only at the first character of a run of whitespace, and the possessive quantifiers never
+  // give characters back, so every run is read once and the time grows linearly with the body.
+  public static final String S_REGEX_SPACES_AROUND_JSON_DELIMITERS =
+      "(?<!\\s)\\s++(?=[{}\\[\\]:,])|(?<=[{}\\[\\]:,])\\s++";
   public static final String S_CSV = "csv";
   public static final String S_ETAG = "ETag";
   public static final String S_X_TOTAL_RECORDS = "X-Total-Records";
