@@ -1,0 +1,5 @@
+---
+# Grafana reads this folder at startup and logs an error when it is missing, and it skips files that are not YAML or
+# JSON with a warning, so the folder holds this empty file instead of a .gitkeep. Alert rules, contact points and
+# notification policies go here.
+apiVersion: 1
