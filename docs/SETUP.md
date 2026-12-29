@@ -27,22 +27,31 @@ The Maven Enforcer Plugin checks both versions in the `validate` phase, so an ol
 | --- | --- |
 | Podman, with the `podman compose` command | Containers of the local infrastructure and of the application |
 | A compose provider: docker-compose or podman-compose | Runs the `podman compose` commands, see [Compose provider](#compose-provider) |
-| pre-commit | Git hooks: formatting, linting and Conventional Commits messages |
+| pre-commit, running on Python 3.10 or later | Git hooks: formatting, linting and Conventional Commits messages |
 | Node.js | The markdownlint pre-commit hook |
 | Bash 3.2 or later (Linux, macOS), Windows PowerShell 5.1 or PowerShell 7 (Windows) | The [development scripts](#development-scripts) |
 
-This setup was verified with Podman 6.2.0, Docker Compose 5.8.1, podman-compose 1.6.0, pre-commit 4.3.0 and Node.js 26.
+This setup was verified with Podman 6.2.0, Docker Compose 5.8.1, podman-compose 1.6.0, pre-commit 4.7.0 on Python 3.12 and Node.js 26.
 
 ### Install the tools
 
 - **Podman:** use the installer for your operating system from <https://podman.io/docs/installation>. On macOS and Windows, also create and start the Podman virtual machine with `podman machine init` and `podman machine start`.
 - **Compose provider:** `podman compose` needs docker-compose or podman-compose. If you already have one of them, for example docker-compose installed by Podman Desktop or Docker, there is nothing to install. Otherwise install podman-compose with [pipx](https://pipx.pypa.io), as below for pre-commit.
-- **pre-commit:** it is a Python tool. Install it with [pipx](https://pipx.pypa.io), which puts each tool in its own environment and its command on the `PATH`, instead of a global `pip install`:
+- **pre-commit:** it is a Python tool, and it must run on Python 3.10 or later. pre-commit installs the Python hooks, such as yamllint and sqlfluff, with its own Python, and their current versions need 3.10. The `python3` of macOS, from the Xcode Command Line Tools, is 3.9 and cannot be upgraded, so do not install pre-commit with it. Install pre-commit in its own environment, with its command on the `PATH`, with [uv](https://docs.astral.sh/uv/), which also downloads the Python it needs:
 
   ```bash
-  pipx install pre-commit
+  uv tool install pre-commit --python 3.12
+  uv tool update-shell
+  ```
+
+  or with [pipx](https://pipx.pypa.io), using a Python 3.10 or later that is already installed:
+
+  ```bash
+  pipx install --python python3.12 pre-commit
   pipx ensurepath
   ```
+
+  On Linux and macOS, `head -1 "$(command -v pre-commit)"` shows the Python that runs pre-commit. If you change it, run `pre-commit clean` to remove the hook environments created with the previous one.
 
 - **PowerShell (Windows only):** Windows PowerShell 5.1 comes with Windows, and PowerShell 7 works as well. If the execution policy blocks local scripts, allow them once for your user with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or run a single command with `powershell -ExecutionPolicy Bypass -File .\dev.ps1 help`.
 - **Node.js:** use the installer from <https://nodejs.org> or a version manager such as nvm. The pre-commit configuration sets `node: system` in `default_language_version`, so the markdownlint hook runs with the `node` found on the `PATH` instead of downloading its own copy.

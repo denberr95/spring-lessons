@@ -1,24 +1,28 @@
 ---
 name: update-precommit-hooks
-description: Update pre-commit hook revisions to their latest available versions, verify Python compatibility for Python-based hooks against the system Python, revert any incompatible updates to the highest compatible revision, and smoke-test the result. Use this skill whenever the user asks about pre-commit hook updates, hook maintenance, or keeping the pre-commit configuration current.
+description: Update pre-commit hook revisions to their latest available versions, verify Python compatibility for Python-based hooks against the Python that runs pre-commit, revert any incompatible updates to the highest compatible revision, and smoke-test the result. Use this skill whenever the user asks about pre-commit hook updates, hook maintenance, or keeping the pre-commit configuration current.
 ---
 
 # Update pre-commit hooks
 
-Update all hook revisions in `.pre-commit-config.yaml` to their latest available versions, enforcing compatibility with the system Python for Python-based hooks.
+Update all hook revisions in `.pre-commit-config.yaml` to their latest available versions, enforcing compatibility with the Python that runs pre-commit for Python-based hooks.
 
 ## Procedure
 
 ### 1. Detect the environment
 
-Run:
+pre-commit installs the Python hooks with the Python that runs pre-commit itself, not with the system `python3`. On macOS the system `python3` comes from the Xcode Command Line Tools, is 3.9 and cannot be upgraded, so pre-commit should be installed with a newer Python (see `docs/SETUP.md#install-the-tools`). Run:
 
 ```bash
-python3 --version
 pre-commit --version
+PRE_COMMIT_PYTHON="$(head -1 "$(command -v pre-commit)" | sed 's/^#!//')"
+"$PRE_COMMIT_PYTHON" --version
+python3 --version
 ```
 
-Record the system Python version (e.g. `3.9.6`). This version is the hard ceiling for any Python-based hook.
+Record the version of the Python that runs pre-commit (e.g. `3.12.14`). This version is the hard ceiling for any Python-based hook. The system `python3` matters only when it is the one that runs pre-commit.
+
+The current hook revisions need Python 3.10 or later (yamllint 1.38+, sqlfluff 4.2+). If pre-commit runs on an older Python, tell the user to reinstall it as described in `docs/SETUP.md` instead of downgrading the hooks.
 
 ### 2. Run autoupdate
 
@@ -43,21 +47,23 @@ A repo is Python-based when its hook installs a PyPI package. Common examples in
 
 ### 4. Verify Python compatibility for Python-based hooks
 
-For each updated Python-based hook, map the GitHub repo to its PyPI package name and run:
+For each updated Python-based hook, map the GitHub repo to its PyPI package name and resolve the new version for the Python recorded in step 1. `uv pip compile` resolves without installing anything; a pre-commit installed with uv has no `pip` in its environment, so do not use `"$PRE_COMMIT_PYTHON" -m pip`:
 
 ```bash
-pip3 install --dry-run <package>==<new-version> 2>&1 | grep -i "requires\|python\|error"
+echo "<package>==<new-version>" | uv pip compile - --python-version <version> --quiet --no-header --no-annotate 2>&1
 ```
 
-**Compatible** → dry-run exits successfully, keep the updated rev.
+**Compatible** → the output is `<package>==<new-version>`: keep the updated rev.
 
-**Incompatible** (output contains `Requires-Python` or `requires a different python`) → the new version requires a higher Python. Find the highest installable version:
+**Incompatible** (the output says that the package depends on a higher `Python>=`) → find the highest version that resolves:
 
 ```bash
-pip3 index versions <package> 2>&1 | head -3
+echo "<package>" | uv pip compile - --python-version <version> --quiet --no-header --no-annotate 2>&1 | grep -i "^<package>=="
 ```
 
-The first version listed is the highest compatible with the system Python. Set `rev` in `.pre-commit-config.yaml` to that version.
+Set `rev` in `.pre-commit-config.yaml` to that version, with the tag format of the repo (e.g. `v1.37.1` for yamllint, `4.1.0` for sqlfluff).
+
+If `uv` is not installed, use the `pip` of a virtual environment created with the same Python version: `pip install --dry-run --no-deps <package>==<new-version>`. Never install packages globally.
 
 ### 5. Apply corrections
 
@@ -71,7 +77,7 @@ podman manifest inspect <image>:<tag> > /dev/null && echo found
 
 ### 6. Smoke-test
 
-Stage the config file and run the fastest Python-based hook (typically `yamllint`) to confirm theupdated environment installs correctly:
+Stage the config file and run the fastest Python-based hook (typically `yamllint`) to confirm the updated environment installs correctly:
 
 ```bash
 git add .pre-commit-config.yaml
@@ -81,6 +87,8 @@ pre-commit run --hook-stage pre-commit yamllint 2>&1| tail -10
 If the hook passes, the environment is healthy. If it fails with a Python version error, repeat
 step 4 for that hook.
 
+`sqlfluff-fix` rewrites the SQL files it does not accept. To test a new sqlfluff version on every file, first check that `git status --short -- '*.sql'` is empty, then run `pre-commit run sqlfluff-fix --all-files` and look at `git status`. Restore every file it changed with `git checkout -- <file>`: an applied Flyway migration must never change, because Flyway would reject its new checksum. Report any file other than the known `V10__remove_channel_postman.sql` (backlog item B8).
+
 ### 7. Report
 
 Present a summary table:
@@ -89,9 +97,9 @@ Present a summary table:
 | Hook                   | Previous | Updated to | Status                         |
 |------------------------|----------|------------|--------------------------------|
 | markdownlint-cli       | v0.49.0  | v0.49.1    | ✅ updated (Node.js)           |
-| yamllint               | v1.37.1  | v1.37.1    | ⚠ reverted (requires Py≥3.10)  |
+| yamllint               | v1.37.1  | v1.38.0    | ✅ updated (Python 3.12)       |
 | hadolint               | v2.14.0  | v2.15.1    | ✅ updated (Podman)            |
-| sqlfluff                | 4.2.2    | 4.1.0      | ⚠ fixed — 4.2+ requires Py≥3.10 |
+| sqlfluff               | 4.1.0    | 4.1.0      | ⚠ kept — 4.2+ requires Py≥3.10 |
 ```
 
-For any hook pinned below the true latest, add a note explaining which Python version would unlock the update (e.g. "upgrade to Python ≥3.10 to use sqlfluff 4.3.0").
+For any hook pinned below the true latest, add a note explaining which Python version would unlock the update (e.g. "reinstall pre-commit with Python ≥3.10, as in docs/SETUP.md, to use sqlfluff 4.3.0").
