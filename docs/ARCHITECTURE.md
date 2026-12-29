@@ -7,6 +7,7 @@
 - [Audit Trail](#audit-trail)
 - [Books Validation](#books-validation)
 - [Items Processing](#items-processing)
+- [Scheduled Tasks](#scheduled-tasks)
 - [Observability](#observability)
 
 ---
@@ -22,10 +23,12 @@ src/main/java/com/personal/springlessons/
 ├── service/
 │   ├── books/              # BooksService
 │   ├── items/              # ItemsService
+│   ├── history/            # HistoryRetentionService
 │   └── email/              # EmailService
 ├── component/
 │   ├── kafka/              # ItemsKafkaListener
 │   │   └── filter/         # UploadItemsRecordFilter, DeleteItemsRecordFilter
+│   ├── scheduler/          # HistoryRetentionScheduler (ShedLock)
 │   ├── access/             # CustomAuthenticationEntryPoint, CustomAccessDeniedHandler
 │   ├── mapper/             # MapStruct mappers (BookMapper, ItemsMapper)
 │   ├── httpclient/         # AccountsClient (REST client)
@@ -38,6 +41,7 @@ src/main/java/com/personal/springlessons/
 │   ├── KafkaTopicsConfig.java
 │   ├── AppPropertiesConfig.java
 │   ├── RestClientConfig.java
+│   ├── SchedulerConfig.java
 │   └── ...
 ├── model/
 │   ├── entity/
@@ -49,7 +53,8 @@ src/main/java/com/personal/springlessons/
 │   └── csv/                # CSV models for import/export
 ├── repository/
 │   ├── books/              # IBooksRepository
-│   └── items/              # IItemsRepository, IOrderItemsRepository
+│   ├── items/              # IItemsRepository, IOrderItemsRepository
+│   └── history/            # IRevisionsRepository
 ├── endpoint/               # SOAP endpoint (PlatformHistoryEndpoint)
 ├── exception/              # Custom exception hierarchy
 └── util/                   # Utility classes
@@ -193,7 +198,7 @@ To serve the application from another origin, add that origin to the *Web Origin
 
 | Schema | Purpose |
 | --- | --- |
-| `spring_app` | Application tables (books, items, order_items) |
+| `spring_app` | Application tables (books, items, order_items) and the ShedLock lock table (shedlock) |
 | `history` | Envers audit tables (books_audit, revinfo) |
 | `flyway` | Flyway migration metadata |
 
@@ -211,6 +216,8 @@ The migrations have two requirements on the database:
 - the application user needs the `CREATEROLE` privilege, because `V2` creates the role and `V9` changes its password. In the local container the application user is the superuser created by the PostgreSQL image.
 
 `V2` stays as it is: changing an applied migration changes its checksum, and Flyway would refuse every database where it already ran.
+
+`V11` creates the lock table of ShedLock with the PostgreSQL script of its README, and `V12` adds the indexes used by the history retention job: see [Scheduled Tasks](#scheduled-tasks).
 
 ---
 
@@ -240,6 +247,8 @@ history.revinfo       ──────  history.books_audit
 ```
 
 Setting `store_data_at_delete = true` ensures book data is preserved even after deletion.
+
+The history is kept for 10 days: a scheduled job deletes the older revisions, see [History retention](#history-retention).
 
 ### Audited IP address
 
@@ -324,6 +333,45 @@ Two listeners read `topic-items`, each in its own consumer group and with a reco
 The listener looks the item up inside its order, so the id of an item is not enough to delete it from another order. An item that is not in the order is logged and skipped. When the last item of an order is deleted, the order is deleted too.
 
 The endpoint returns 204 although the deletion happens later. 202 would describe it better, but changing it needs a new API version.
+
+---
+
+## Scheduled Tasks
+
+`SchedulerConfig` enables Spring scheduling (`@EnableScheduling`) and [ShedLock](https://github.com/lukas-krecan/ShedLock) (`@EnableSchedulerLock`). Every instance of the application schedules every task: a task annotated with `@SchedulerLock` runs only on the instance that takes its lock, and the other instances skip that run instead of waiting.
+
+The locks are the rows of `spring_app.shedlock`, one for each lock name. `V11` creates the table with the PostgreSQL script of the ShedLock README, in the `spring_app` schema because Flyway runs with `flyway` as its default schema. `JdbcTemplateLockProvider` compares the lock times with the clock of the database (`usingDbTime()`), so the clocks of the instances do not matter, and runs the lock operations in their own transaction of the JPA transaction manager.
+
+Each lock has two durations:
+
+- `lockAtMostFor`: the lock expires after this time even if the instance that holds it dies. It must be longer than the longest run, and shorter than the interval between two runs, so that a dead instance does not make the next run skip;
+- `lockAtLeastFor`: the lock lasts at least this long, so that an instance whose clock is a little late does not run the same tick again.
+
+Do not delete the rows of `spring_app.shedlock` by hand: ShedLock remembers the rows it has created and does not create them again until the application restarts.
+
+### History retention
+
+`HistoryRetentionScheduler` deletes the Envers history older than 10 days, every 5 minutes. Its settings are in `app-config.history-retention`:
+
+| Property | Default | Meaning |
+| --- | --- | --- |
+| `cron` | `0 */5 * * * *` | Spring cron expression, with the seconds; `-` disables the job |
+| `max-age` | `10d` | Revisions older than this are deleted |
+| `lock-at-most-for` | `4m` | `lockAtMostFor` of the lock `history-retention` |
+| `lock-at-least-for` | `1m` | `lockAtLeastFor` of the lock `history-retention` |
+
+The `runtime` profile reads them from `APP_CONFIG_HISTORY_RETENTION_CRON`, `APP_CONFIG_HISTORY_RETENTION_MAX_AGE`, `APP_CONFIG_HISTORY_RETENTION_LOCK_AT_MOST_FOR` and `APP_CONFIG_HISTORY_RETENTION_LOCK_AT_LEAST_FOR`. The tests disable the schedule with `-`, because they run the job themselves, and set `lock-at-least-for` to `0s`, because they run it more than once in a row.
+
+Each run computes the cutoff, the current time minus `max-age`, and `HistoryRetentionService` deletes in one transaction:
+
+1. the rows of `history.books_audit` whose revision is older than the cutoff;
+2. the rows of `history.revinfo` older than the cutoff, by `revtstmp`.
+
+The order follows the foreign key from every audit table to `history.revinfo`. When another entity becomes `@Audited`, add the delete of its audit table to `IRevisionsRepository`: otherwise the foreign key makes the job fail, and no history is deleted. `V12` indexes `revinfo.revtstmp` and `books_audit.rev`, so that the deletes do not read the whole tables.
+
+Envers rebuilds an entity at a revision from its audit rows. After a run, the history of an entity starts from its first revision newer than the cutoff, and an entity that has not changed for 10 days has no history left: for such a book, `getBookHistory` of the SOAP endpoint answers `KO` with `No history found for the given book ID`.
+
+The job logs the number of deleted revisions and audit rows. Each run is a trace in Tempo: Spring creates the root span `task historyRetentionScheduler.deleteOldHistory`, and the service adds the `delete-old-history` span with the cutoff (`history.cutoff`) and the number of deleted revisions (`total.revisions`). An instance that skips the run because another one holds the lock creates no span.
 
 ---
 

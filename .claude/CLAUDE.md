@@ -14,6 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Database:** PostgreSQL
 - **ORM:** Spring Data JPA + Hibernate
 - **Audit:** Hibernate Envers
+- **Scheduling:** Spring Scheduling + ShedLock (JDBC lock provider)
 - **DB Migrations:** Flyway
 - **Messaging:** Apache Kafka
 - **DTO Mapping:** MapStruct 1.6.3
