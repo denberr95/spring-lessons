@@ -548,6 +548,25 @@ The links rely on the way Loki receives the logs over OTLP: it stores the `trace
 
 Tempo search results and exemplars drop the leading zeros of a trace id, while Loki keeps all 32 characters. The links of Grafana already use 32 characters; when you search Loki by hand, add the zeros back.
 
+### Log levels
+
+`src/main/resources/logback-spring.xml` reads the level of each logger from an environment variable, and falls back to a default when the variable is not set, as in a local run. `collections/compose-app.yaml` sets every variable for the container. To change a level there, edit its value and run `./dev.sh app up`, which recreates the container. The tests use the fixed levels of `src/test/resources/logback-spring.xml`.
+
+| Logger | Variable | Local default | Container |
+| --- | --- | --- | --- |
+| root | `LOG_LEVEL_ROOT` | ERROR | ERROR |
+| `com.personal.springlessons` | `LOG_LEVEL_COM_PERSONAL_SPRINGLESSONS` | TRACE | TRACE |
+| `org.springframework` | `LOG_LEVEL_ORG_SPRINGFRAMEWORK` | INFO | INFO |
+| `org.springframework.ai` (Spring AI) | `LOG_LEVEL_ORG_SPRINGFRAMEWORK_AI` | INFO | INFO |
+| `io.modelcontextprotocol` (MCP Java SDK, brought by Spring AI) | `LOG_LEVEL_IO_MODELCONTEXTPROTOCOL` | INFO | ERROR |
+| `net.javacrumbs.shedlock` (ShedLock) | `LOG_LEVEL_NET_JAVACRUMBS_SHEDLOCK` | INFO | ERROR |
+| `org.eclipse` | `LOG_LEVEL_ORG_ECLIPSE` | INFO | ERROR |
+| `io.micrometer` | `LOG_LEVEL_IO_MICROMETER` | INFO | ERROR |
+| `io.opentelemetry` | `LOG_LEVEL_IO_OPENTELEMETRY` | INFO | ERROR |
+| `org.flywaydb` | `LOG_LEVEL_ORG_FLYWAYDB` | INFO | ERROR |
+| `org.hibernate` | `LOG_LEVEL_ORG_HIBERNATE` | INFO | ERROR |
+| `org.apache` | `LOG_LEVEL_ORG_APACHE` | INFO | ERROR |
+
 ---
 
 [← Back to README](../README.md)
